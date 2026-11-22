@@ -25,8 +25,8 @@
             <tbody>
                 <% rentals.forEach(r => { %>
                     <tr>
-                        <td><%= r.itemCode %></td>
-                        <td><%= r.itemName %></td>
+                        <td><span translate="no"><%= r.itemCode %></span></td>
+                        <td><span translate="no"><%= r.itemName %></span></td>
                         <td><%- helpers.categoryBadge(r.category) %></td>
                         <td><%= helpers.formatDate(r.borrowDate) %></td>
                         <td><%= r.status === 'pending' ? '—' : helpers.formatDate(r.dueDate) %></td>

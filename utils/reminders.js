@@ -4,6 +4,9 @@ const { sendDueSoonEmail, sendOverdueEmail } = require('./mailer');
 const DAY_MS = 24 * 60 * 60 * 1000;
 const CHECK_INTERVAL_MS = 60 * 60 * 1000; // check once an hour
 
+// Students who turned notifications off don't get reminders (default is on)
+const wantsEmail = (user) => user && user.notifyEmail !== false;
+
 async function runReminderCheck() {
   const now = new Date();
   const soon = new Date(now.getTime() + DAY_MS);
@@ -13,7 +16,7 @@ async function runReminderCheck() {
     status: 'approved',
     dueDate: { $gt: now, $lte: soon },
     dueSoonNotified: { $ne: true },
-  }).populate('user', 'name email');
+  }).populate('user', 'name email notifyEmail');
 
   for (const rental of dueSoon) {
     // Claim it first, so two running servers can't both send the same email
@@ -21,7 +24,7 @@ async function runReminderCheck() {
       { _id: rental._id, dueSoonNotified: { $ne: true } },
       { dueSoonNotified: true }
     );
-    if (claimed && rental.user) {
+    if (claimed && wantsEmail(rental.user)) {
       await sendDueSoonEmail({
         to: rental.user.email,
         name: rental.user.name,
@@ -37,14 +40,14 @@ async function runReminderCheck() {
     status: 'approved',
     dueDate: { $lt: now },
     overdueNotified: { $ne: true },
-  }).populate('user', 'name email');
+  }).populate('user', 'name email notifyEmail');
 
   for (const rental of overdue) {
     const claimed = await Rental.findOneAndUpdate(
       { _id: rental._id, overdueNotified: { $ne: true } },
       { overdueNotified: true }
     );
-    if (claimed && rental.user) {
+    if (claimed && wantsEmail(rental.user)) {
       await sendOverdueEmail({
         to: rental.user.email,
         name: rental.user.name,

@@ -114,7 +114,7 @@ router.post('/borrow', async (req, res) => {
       const penalty = await getOutstandingPenalty(userId);
       if (penalty.count > 0) {
         return renderBorrow(req, res, {
-          error: 'You have an unpaid penalty. Please settle it with the dorm officer first.',
+          error: 'You have an unpaid penalty. Please settle it with the rental officer first.',
         });
       }
     }
@@ -149,6 +149,20 @@ router.post('/borrow', async (req, res) => {
       await Item.updateOne({ _id: item._id }, { status: 'available' });
       throw err;
     }
+
+    // Confirmation email to the student (skipped if they turned notifications off)
+    User.findById(userId).select('name email notifyEmail')
+      .then((student) => {
+        if (student && student.notifyEmail !== false) {
+          sendBorrowRequestEmail({
+            to: student.email,
+            name: student.name,
+            itemName: item.itemName,
+            itemCode: item.itemCode,
+          });
+        }
+      })
+      .catch((err) => console.error('Could not send request email:', err.message));
 
     alertAdmins({
       heading: 'New borrow request',
@@ -357,8 +371,6 @@ router.post('/profile/delete', async (req, res) => {
 });
 
 
-module.exports = router;
-
 
 // Student cancels their own request, only while it is still pending
 router.post('/my-rentals/cancel', async (req, res) => {
@@ -387,3 +399,5 @@ router.post('/my-rentals/cancel', async (req, res) => {
     res.status(500).send('Something went wrong.');
   }
 });
+
+module.exports = router;

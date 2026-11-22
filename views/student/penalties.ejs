@@ -3,7 +3,7 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">My penalties</h1>
-        <p class="page-sub">Penalties are paid in person to the dorm officer.</p>
+        <p class="page-sub">Penalties are paid in person to the rental officer.</p>
     </div>
 </div>
 
@@ -13,7 +13,7 @@
             <div class="summary-label">Unpaid balance</div>
             <div class="summary-value"><%= helpers.formatMoney(penalty.total) %></div>
         </div>
-        <p class="summary-note">Pay the dorm officer in person, and they will mark it as paid. <% if (rules.blockOnPenalty) { %>Borrowing is paused until then.<% } %></p>
+        <p class="summary-note">Pay the rental officer in person, and they will mark it as paid. <% if (rules.blockOnPenalty) { %>Borrowing is paused until then.<% } %></p>
     </div>
 <% } else { %>
     <div class="summary-card">
@@ -34,7 +34,7 @@
             <tbody>
                 <% rentals.forEach(r => { %>
                     <tr>
-                        <td><%= r.itemName %> <small>(<%= r.itemCode %>)</small></td>
+                        <td><span translate="no"><%= r.itemName %></span> <small>(<span translate="no"><%= r.itemCode %></span>)</small></td>
                         <td><%= r.penalty.reason %></td>
                         <td><strong><%= helpers.formatMoney(r.penalty.amount) %></strong></td>
                         <td><%= helpers.formatDate(r.returnDate) %></td>

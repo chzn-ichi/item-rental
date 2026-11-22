@@ -27,6 +27,7 @@ const userSchema = new mongoose.Schema(
     resetLastSentAt: { type: Date },
     notifyEmail: { type: Boolean, default: true },
     adminAlerts: { type: Boolean, default: false },
+    language: { type: String, default: 'en' },
   },
   { timestamps: true } // adds createdAt and updatedAt automatically
 );

@@ -1,52 +1,52 @@
-<%- include('partials/auth-top', { title: 'Login' }) %>
+<%- include('partials/auth-top', { title: t('auth.login') }) %>
 
 <div class="form-toggles">
-    <button type="button" class="toggle-btn <%= activeForm === 'login' ? 'active' : '' %>" onclick="showForm('login')">Login</button>
-    <button type="button" class="toggle-btn <%= activeForm === 'register' ? 'active' : '' %>" onclick="showForm('register')">Register</button>
+    <button type="button" class="toggle-btn <%= activeForm === 'login' ? 'active' : '' %>" onclick="showForm('login')"><%= t('auth.login') %></button>
+    <button type="button" class="toggle-btn <%= activeForm === 'register' ? 'active' : '' %>" onclick="showForm('register')"><%= t('auth.register') %></button>
 </div>
 
 <!-- Login form -->
 <div id="login-form" class="auth-form" style="display: <%= activeForm === 'login' ? 'block' : 'none' %>">
-    <h2>Welcome back</h2>
-    <p class="form-subtitle">Login to manage your item rentals</p>
+    <h2><%= t('auth.welcomeBack') %></h2>
+    <p class="form-subtitle"><%= t('auth.loginSubtitle') %></p>
 
     <% if (error && activeForm === 'login') { %><div class="alert alert-error"><%= error %></div><% } %>
     <% if (success && activeForm === 'login') { %><div class="alert alert-success"><%= success %></div><% } %>
 
     <form method="POST" action="/login">
         <div class="form-group">
-            <label>Email address</label>
+            <label><%= t('common.email') %></label>
             <input type="email" name="email" required placeholder="your@email.com">
         </div>
-        <%- include('partials/password-field', { label: 'Password', name: 'password', placeholder: 'Enter your password' }) %>
-        <div class="forgot-link"><a href="/forgot-password">Forgot password?</a></div>
-        <button type="submit" class="btn btn-primary btn-block">Login</button>
+        <%- include('partials/password-field', { label: t('common.password'), name: 'password', placeholder: t('auth.passwordPlaceholder') }) %>
+        <div class="forgot-link"><a href="/forgot-password"><%= t('auth.forgot') %></a></div>
+        <button type="submit" class="btn btn-primary btn-block"><%= t('auth.login') %></button>
     </form>
-    <p class="form-footer">Are you an admin? <a href="/admin/login">Admin login</a></p>
+    <p class="form-footer"><%= t('auth.adminQ') %> <a href="/admin/login"><%= t('auth.adminLogin') %></a></p>
 </div>
 
 <!-- Register form -->
 <div id="register-form" class="auth-form" style="display: <%= activeForm === 'register' ? 'block' : 'none' %>">
-    <h2>Create account</h2>
-    <p class="form-subtitle">Join us to start borrowing items</p>
+    <h2><%= t('auth.createAccount') %></h2>
+    <p class="form-subtitle"><%= t('auth.registerSubtitle') %></p>
 
     <% if (error && activeForm === 'register') { %><div class="alert alert-error"><%= error %></div><% } %>
 
     <form method="POST" action="/register">
         <div class="form-group">
-            <label>Full name</label>
+            <label><%= t('common.fullName') %></label>
             <input type="text" name="name" required placeholder="Juan Dela Cruz">
         </div>
         <div class="form-group">
-            <label>Email address</label>
+            <label><%= t('common.email') %></label>
             <input type="email" name="email" required placeholder="juan@student.com">
         </div>
-        <%- include('partials/password-field', { label: 'Password', name: 'password', placeholder: 'Minimum 6 characters' }) %>
-        <%- include('partials/password-field', { label: 'Confirm password', name: 'confirm_password', placeholder: 'Re-enter password' }) %>
-        <button type="submit" class="btn btn-primary btn-block">Register now</button>
+        <%- include('partials/password-field', { label: t('common.password'), name: 'password', placeholder: t('auth.minPlaceholder') }) %>
+        <%- include('partials/password-field', { label: t('common.confirmPassword'), name: 'confirm_password', placeholder: t('auth.reenter') }) %>
+        <button type="submit" class="btn btn-primary btn-block"><%= t('auth.registerNow') %></button>
     </form>
 
-    <p class="form-footer">Already have an account? <a href="#" onclick="showForm('login'); return false;">Login here</a></p>
+    <p class="form-footer"><%= t('auth.haveAccount') %> <a href="#" onclick="showForm('login'); return false;"><%= t('auth.loginHere') %></a></p>
 </div>
 
 <%- include('partials/auth-bottom') %>

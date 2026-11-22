@@ -2,8 +2,10 @@ const express = require('express');
 const User = require('../models/User');
 const { isLoggedIn, isAdmin } = require('../middleware/auth');
 const { getSettings, saveSettings } = require('../utils/settings');
+const { LANGS } = require('../middleware/i18n');
 
 const router = express.Router();
+
 
 // Only the /settings paths need a login (a global router.use would affect every other page)
 router.use('/settings', isLoggedIn);
@@ -27,7 +29,7 @@ router.get('/settings', async (req, res) => {
       notifyEmail: user.notifyEmail !== false,
       adminAlerts: user.adminAlerts === true,
       loanRules: user.role === 'admin' ? await getSettings() : null,
-      success: flash.success || '',
+      success: flash.success || (flash.successKey ? req.t(flash.successKey) : ''),
       error: flash.error || '',
     });
   } catch (err) {
@@ -79,5 +81,36 @@ router.post('/settings/loan-rules', isAdmin, async (req, res) => {
     res.status(500).send('Something went wrong.');
   }
 });
+
+
+// Public switcher (used on the login pages). Sends the visitor back to the page they were on.
+router.get('/lang/:code', (req, res) => {
+  if (Object.hasOwn(LANGS, req.params.code)) {
+    res.cookie('lang', req.params.code, { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax', httpOnly: true });
+  }
+  try {
+    const ref = new URL(req.get('referer') || '');
+    if (ref.host === req.get('host')) return res.redirect(ref.pathname + ref.search);
+  } catch (err) { /* no usable referer */ }
+  res.redirect('/');
+});
+
+// From the Settings page: also remembers the choice on the account
+router.post('/settings/language', async (req, res) => {
+  try {
+    const code = req.body.language;
+    if (!Object.hasOwn(LANGS, code)) return back(req, res, 'error', 'Choose a language from the list.');
+
+    res.cookie('lang', code, { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax', httpOnly: true });
+    await User.updateOne({ _id: req.session.userId }, { language: code });
+
+    req.session.settingsFlash = { successKey: 'settings.saved' };
+    req.session.save(() => res.redirect('/settings'));
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('Something went wrong.');
+  }
+});
+
 
 module.exports = router;

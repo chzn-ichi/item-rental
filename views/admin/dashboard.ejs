@@ -2,7 +2,7 @@
 
 <section class="hero">
     <div>
-        <h1>Hello, <%= currentUser.name.split(' ')[0] %></h1>
+        <h1>Hello, <span class="notranslate" translate="no"><%= currentUser.name.split(' ')[0] %></span></h1>
         <p>
             <% if (pendingApprovals + pendingReturns > 0) { %>
                 <%= pendingApprovals %> request<%= pendingApprovals === 1 ? '' : 's' %> waiting for approval and <%= pendingReturns %> return<%= pendingReturns === 1 ? '' : 's' %> to verify.
@@ -97,9 +97,9 @@
             <tbody>
                 <% recentRentals.forEach(r => { %>
                     <tr>
-                        <td><%= r.user ? r.user.name : '—' %></td>
-                        <td><%= r.itemCode %></td>
-                        <td><%= r.itemName %></td>
+                        <td><span translate="no"><%= r.user ? r.user.name : '—' %></span></td>
+                        <td><span translate="no"><%= r.itemCode %></span></td>
+                        <td><span translate="no"><%= r.itemName %></span></td>
                         <td><%- helpers.categoryBadge(r.category) %></td>
                         <td><%= helpers.formatDate(r.borrowDate) %></td>
                         <td><%- helpers.rentalStatusBadge(r.status) %></td>

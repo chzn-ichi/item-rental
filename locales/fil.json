@@ -1,0 +1,30 @@
+{
+  "nav": {
+    "dashboard": "Dashboard", "borrow": "Humiram", "myRentals": "Mga hiram ko", "overdue": "Lampas na",
+    "penalties": "Mga multa", "items": "Mga gamit", "rentals": "Mga hiram", "returns": "Mga pagsasauli",
+    "history": "Kasaysayan", "settings": "Mga setting", "profile": "Aking profile",
+    "logout": "Mag-logout", "switchTheme": "Palitan ang tema"
+  },
+  "common": {
+    "save": "I-save", "cancel": "Kanselahin", "email": "Email address", "password": "Password",
+    "confirmPassword": "Kumpirmahin ang password", "fullName": "Buong pangalan"
+  },
+  "auth": {
+    "login": "Mag-login", "register": "Magrehistro", "welcomeBack": "Maligayang pagbabalik",
+    "loginSubtitle": "Mag-login para pamahalaan ang iyong mga hiram", "forgot": "Nakalimutan ang password?",
+    "adminQ": "Admin ka ba?", "adminLogin": "Admin login", "createAccount": "Gumawa ng account",
+    "registerSubtitle": "Sumali at magsimulang humiram ng mga gamit", "registerNow": "Magrehistro na",
+    "haveAccount": "May account ka na?", "loginHere": "Mag-login dito",
+    "passwordPlaceholder": "Ilagay ang iyong password", "minPlaceholder": "Hindi bababa sa 6 na karakter",
+    "reenter": "Ilagay muli ang password",
+    "headline": "Humiram ng kailangan mo.", "tagline": "Hiraman ng gamit sa kampus para sa mga estudyante at staff.",
+    "f1": "Madaling paghiram ng gamit", "f2": "Subaybayan ang iyong mga hiram", "f3": "Iba't ibang kategorya", "f4": "Pamamahala ng multa"
+  },
+  "settings": {
+    "title": "Mga setting", "subtitle": "Piliin ang itsura ng UniRent at kung ano ang ipapadala nito sa iyo.",
+    "appearance": "Itsura", "appearanceHint": "Naka-save ang napili mo sa browser na ito.",
+    "dark": "Madilim", "light": "Maliwanag", "language": "Wika",
+    "languageHint": "Nalalapat sa mga menu at pahina. Nasa English pa rin ang mga email.",
+    "saved": "Napalitan na ang wika."
+  }
+}

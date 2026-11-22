@@ -5,6 +5,9 @@ if (process.env.DNS_SERVERS) {
   require('dns').setServers(process.env.DNS_SERVERS.split(',').map((s) => s.trim()));
 }
 
+const cookieParser = require('cookie-parser');
+const { i18n } = require('./middleware/i18n');
+
 const path = require('path');
 const express = require('express');
 const session = require('express-session');
@@ -13,9 +16,32 @@ const connectDB = require('./config/db');
 const { exposeUser } = require('./middleware/auth');
 const { startReminderJob } = require('./utils/reminders');
 
+const helmet = require('helmet');
+
 const app = express();
 
 const User = require('./models/User');
+
+// Behind a host's proxy (Render, etc.) the real visitor IP is in a header; needed for rate limits and secure cookies
+if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
+
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      useDefaults: true,
+      directives: {
+        'script-src': ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net', 'https://translate.google.com', 'https://translate.googleapis.com', 'https://translate-pa.googleapis.com', 'https://www.gstatic.com'],
+        'script-src-attr': ["'unsafe-inline'"],
+        'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://cdn.jsdelivr.net', 'https://www.gstatic.com', 'https://translate.googleapis.com'],
+        'font-src': ["'self'", 'https://fonts.gstatic.com', 'https://cdn.jsdelivr.net'],
+        'img-src': ["'self'", 'data:', 'https://www.gstatic.com', 'https://fonts.gstatic.com', 'https://www.google.com', 'https://translate.googleapis.com'],
+        'connect-src': ["'self'", 'https://cdn.jsdelivr.net', 'https://translate.googleapis.com', 'https://translate-pa.googleapis.com'],
+        'upgrade-insecure-requests': process.env.NODE_ENV === 'production' ? [] : null,
+      },
+    },
+  })
+);
+
 
 // Views (EJS)
 app.set('view engine', 'ejs');
@@ -37,12 +63,16 @@ app.use(
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
       maxAge: 1000 * 60 * 60 * 24, // 1 day
     },
   })
 );
 
 app.use(exposeUser);
+
+app.use(cookieParser());
+app.use(i18n);
 
 // Dev-only account switcher (see .env: ENABLE_TEST_AS)
 if (process.env.ENABLE_TEST_AS === 'true' && process.env.NODE_ENV !== 'production') {

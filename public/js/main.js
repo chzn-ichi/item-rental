@@ -223,3 +223,28 @@ document.addEventListener('DOMContentLoaded', () => {
   new MutationObserver(mark).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   mark();
 });
+
+
+// Language picker: the Google Translate widget reads the "googtrans" cookie on page load
+document.addEventListener('DOMContentLoaded', () => {
+  const selects = document.querySelectorAll('[data-lang-select]');
+  if (!selects.length) return;
+
+  const match = document.cookie.match(/(?:^|; )googtrans=\/[a-z-]+\/([a-z-]+)/i);
+  const current = match ? match[1] : 'en';
+
+  selects.forEach((sel) => {
+    sel.value = current;
+    sel.addEventListener('change', () => {
+      const code = sel.value;
+      const past = 'expires=Thu, 01 Jan 1970 00:00:00 GMT';
+      if (code === 'en') {
+        document.cookie = 'googtrans=; ' + past + '; path=/';
+        document.cookie = 'googtrans=; ' + past + '; path=/; domain=' + location.hostname;
+      } else {
+        document.cookie = 'googtrans=/en/' + code + '; path=/';
+      }
+      location.reload();
+    });
+  });
+});

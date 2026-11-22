@@ -27,10 +27,10 @@
             <tbody>
                 <% rentals.forEach(r => { %>
                     <tr>
-                        <td><%= r.user ? r.user.name : '—' %></td>
-                        <td><%= r.user ? r.user.email : '—' %></td>
-                        <td><%= r.itemCode %></td>
-                        <td><%= r.itemName %></td>
+                        <td><span translate="no"><span translate="no"><%= r.user ? r.user.name : '—' %></span></span></td>
+                        <td><span translate="no"><span translate="no"><%= r.user ? r.user.email : '—' %></span></span></td>
+                        <td><span translate="no"><%= r.itemCode %></span></td>
+                        <td><span translate="no"><%= r.itemName %></span></td>
                         <td><%- helpers.categoryBadge(r.category) %></td>
                         <td><%= helpers.formatDate(r.borrowDate) %></td>
                         <td><%= r.status === 'pending' ? '—' : helpers.formatDate(r.dueDate) %></td>

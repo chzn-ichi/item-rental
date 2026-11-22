@@ -17,10 +17,10 @@
             <tbody>
                 <% pending.forEach(r => { %>
                     <tr>
-                        <td><strong><%= r.user ? r.user.name : '—' %></strong></td>
-                        <td><%= r.user ? r.user.email : '—' %></td>
-                        <td><%= r.itemCode %></td>
-                        <td><%= r.itemName %></td>
+                        <td><strong><span translate="no"><%= r.user ? r.user.name : '—' %></span></strong></td>
+                        <td><span translate="no"><%= r.user ? r.user.email : '—' %></span></td>
+                        <td><span translate="no"><%= r.itemCode %></span></td>
+                        <td><span translate="no"><%= r.itemName %></span></td>
                         <td><%- helpers.categoryBadge(r.category) %></td>
                         <td><%= helpers.formatDate(r.borrowDate) %></td>
                         <td>
@@ -58,9 +58,9 @@
             <tbody>
                 <% recent.forEach(r => { %>
                     <tr>
-                        <td><%= r.user ? r.user.name : '—' %></td>
-                        <td><%= r.itemCode %></td>
-                        <td><%= r.itemName %></td>
+                        <td><span translate="no"><%= r.user ? r.user.name : '—' %></span></td>
+                        <td><span translate="no"><%= r.itemCode %></span></td>
+                        <td><span translate="no"><%= r.itemName %></span></td>
                         <td><%= helpers.formatDate(r.borrowDate) %></td>
                         <td><%= helpers.formatDate(r.returnDate) %></td>
                         <td><%= r.returnCondition ? r.returnCondition.charAt(0).toUpperCase() + r.returnCondition.slice(1) : '—' %></td>
@@ -88,7 +88,7 @@
         <li><strong>Dirty:</strong> the item needs upkeep. It is set to Under maintenance, and you mark it Available in Manage items when it's ready.</li>
         <li><strong>Damaged:</strong> the item is broken. It is marked Damaged, and you may enter an optional penalty.</li>
     </ul>
-    <p>Penalty amounts are set by the dormitory officer based on damage severity.</p>
+    <p>Penalty amounts are set by the rental officer based on damage severity.</p>
 </div>
 
 <%- include('../partials/admin-bottom') %>

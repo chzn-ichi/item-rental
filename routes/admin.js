@@ -321,10 +321,12 @@ router.post('/rentals/:id/approve', safe(async (req, res) => {
   );
   if (!rental) return go(req, res, back, 'error', 'Request not found or already handled.');
 
+  const rules = await getSettings();
   emailStudent(rental.user, sendRentalApprovedEmail, {
     itemName: rental.itemName,
     itemCode: rental.itemCode,
     dueDate: rental.dueDate,
+    blockOnPenalty: rules.blockOnPenalty,
   });
 
   go(req, res, back, 'success', 'Rental request approved.');
@@ -351,7 +353,7 @@ router.post('/rentals/:id/extend', safe(async (req, res) => {
   // The dueDate filter makes "only later" hold even if two admins act at the same moment
   const updated = await Rental.findOneAndUpdate(
     { _id: rental._id, status: 'approved', dueDate: { $lt: due } },
-    { dueDate: due },
+    { dueDate: due, dueSoonNotified: false, overdueNotified: false },
     { new: true }
   );
   if (!updated) return go(req, res, back, 'error', 'This rental changed. Please try again.');

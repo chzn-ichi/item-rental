@@ -37,6 +37,7 @@
       row.className = 'rank-row';
       const name = document.createElement('span');
       name.className = 'rank-name';
+      name.setAttribute('translate', 'no');
       name.textContent = t.name;
       const count = document.createElement('span');
       count.className = 'rank-count';

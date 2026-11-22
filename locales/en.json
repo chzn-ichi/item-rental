@@ -1,0 +1,30 @@
+{
+  "nav": {
+    "dashboard": "Dashboard", "borrow": "Borrow", "myRentals": "My rentals", "overdue": "Overdue",
+    "penalties": "Penalties", "items": "Items", "rentals": "Rentals", "returns": "Returns",
+    "history": "History", "settings": "Settings", "profile": "My profile",
+    "logout": "Logout", "switchTheme": "Switch theme"
+  },
+  "common": {
+    "save": "Save", "cancel": "Cancel", "email": "Email address", "password": "Password",
+    "confirmPassword": "Confirm password", "fullName": "Full name"
+  },
+  "auth": {
+    "login": "Login", "register": "Register", "welcomeBack": "Welcome back",
+    "loginSubtitle": "Login to manage your item rentals", "forgot": "Forgot password?",
+    "adminQ": "Are you an admin?", "adminLogin": "Admin login", "createAccount": "Create account",
+    "registerSubtitle": "Join us to start borrowing items", "registerNow": "Register now",
+    "haveAccount": "Already have an account?", "loginHere": "Login here",
+    "passwordPlaceholder": "Enter your password", "minPlaceholder": "Minimum 6 characters",
+    "reenter": "Re-enter password",
+    "headline": "Borrow what you need.", "tagline": "Campus item rental for students and staff.",
+    "f1": "Easy item borrowing", "f2": "Track your rentals", "f3": "Multiple categories", "f4": "Penalty management"
+  },
+  "settings": {
+    "title": "Settings", "subtitle": "Choose how UniRent looks and what it sends you.",
+    "appearance": "Appearance", "appearanceHint": "Your choice is saved in this browser.",
+    "dark": "Dark", "light": "Light", "language": "Language",
+    "languageHint": "Applies to menus and pages. Emails stay in English for now.",
+    "saved": "Language updated."
+  }
+}

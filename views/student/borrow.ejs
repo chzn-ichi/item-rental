@@ -17,7 +17,7 @@
 
 <% if (blocked) { %>
     <div class="alert alert-error" role="alert">
-        You have an unpaid penalty of <%= helpers.formatMoney(penalty.total) %>. Settle it with the dorm officer to borrow again.
+        You have an unpaid penalty of <%= helpers.formatMoney(penalty.total) %>. Settle it with the rental officer to borrow again.
     </div>
 <% } else if (atLimit) { %>
     <div class="alert alert-warning" role="alert">
@@ -43,9 +43,9 @@
     <div class="item-grid">
         <% items.forEach(item => { %>
             <article class="item-card" data-search-item="<%= (item.itemName + ' ' + item.itemCode + ' ' + item.category).toLowerCase() %>">
-                <div class="item-thumb"><%= item.itemCode %></div>
+                <div class="item-thumb"><span translate="no"><%= item.itemCode %></span></div>
                 <div>
-                    <div class="item-name"><%= item.itemName %></div>
+                    <div class="item-name"><span translate="no"><%= item.itemName %></span></div>
                 </div>
                 <div class="item-meta">
                     <%- helpers.categoryBadge(item.category) %>

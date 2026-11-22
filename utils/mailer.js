@@ -44,7 +44,7 @@ const TONES = {
 };
 
 function appName() {
-    return process.env.EMAIL_FROM_NAME || 'Dorm Item Rental';
+    return process.env.EMAIL_FROM_NAME || 'Campus Item Rental';
 }
 
 function baseUrl() {
@@ -276,9 +276,9 @@ function sendWelcomeEmail({ to, name }) {
         heading: 'Welcome aboard',
         badge: 'Account created',
         tone: 'success',
-        preheader: 'Your account is ready. You can start borrowing dorm items.',
+        preheader: 'Your account is ready. You can start borrowing campus items.',
         paragraphs: [
-            `Your ${appName()} account is ready, and you can now borrow dorm items.`,
+            `Your ${appName()} account is ready, and you can now borrow campus items.`,
             'We will email you about your borrow requests, due dates, returns, and penalties.'
         ],
         button: linkButton('Log In', '/login')
@@ -302,7 +302,7 @@ function sendBorrowRequestEmail({ to, name, itemName, itemCode }) {
     return trySend({ to, subject: 'We received your borrow request', text, html });
 }
 
-function sendRentalApprovedEmail({ to, name, itemName, itemCode, dueDate }) {
+function sendRentalApprovedEmail({ to, name, itemName, itemCode, dueDate, blockOnPenalty = true }) {
     const { text, html } = buildEmail({
         name,
         heading: 'Your request was approved',
@@ -315,7 +315,9 @@ function sendRentalApprovedEmail({ to, name, itemName, itemCode, dueDate }) {
             ['Due date', formatDate(dueDate)]
         ],
         button: linkButton('View My Rentals', '/my-rentals'),
-        note: 'Items returned damaged may be charged a penalty, and an unpaid penalty blocks new borrowing.'
+        note: blockOnPenalty
+            ? 'Items returned damaged may be charged a penalty, and an unpaid penalty blocks new borrowing.'
+            : 'Items returned damaged may be charged a penalty.'
     });
     return trySend({ to, subject: 'Your borrow request was approved', text, html });
 }
@@ -348,7 +350,7 @@ function sendReturnProcessedEmail({ to, name, itemName, itemCode, condition, pen
     if (condition === 'damaged') {
         paragraphs.push(
             penaltyAmount > 0
-                ? `The item was marked as damaged and a penalty of ${formatPeso(penaltyAmount)} was added. You cannot borrow again until it is settled with the dorm officer.`
+                ? `The item was marked as damaged and a penalty of ${formatPeso(penaltyAmount)} was added. You cannot borrow again until it is settled with the rental officer.`
                 : 'The item was marked as damaged. No penalty was added.'
         );
     }

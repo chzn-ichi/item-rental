@@ -8,11 +8,59 @@ const {
   sendVerificationCodeEmail,
 } = require('../utils/mailer');
 
-const router = express.Router();
 
 const CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const RESEND_COOLDOWN_MS = 60 * 1000; // 60 seconds
 const MAX_CODE_ATTEMPTS = 5;
+
+const rateLimit = require('express-rate-limit');
+
+const router = express.Router();
+
+
+// ---------- Rate limits ----------
+const MINUTE = 60 * 1000;
+const TRY_LATER = 'Too many attempts. Please wait a few minutes and try again.';
+
+// failuresOnly: only failed attempts count. A failed login re-renders the form,
+// while a successful one redirects (302), so a redirect counts as "success".
+function makeLimiter({ windowMs, limit, message, render, failuresOnly = false }) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    skipSuccessfulRequests: failuresOnly,
+    requestWasSuccessful: (req, res) => res.statusCode === 302,
+    handler: (req, res) => render(req, res.status(429), message),
+  });
+}
+
+const studentLoginLimiter = makeLimiter({
+  windowMs: 15 * MINUTE, limit: 10, failuresOnly: true, message: TRY_LATER,
+  render: (req, res, msg) => res.render('auth', { activeForm: 'login', error: msg, success: '' }),
+});
+const adminLoginLimiter = makeLimiter({
+  windowMs: 15 * MINUTE, limit: 5, failuresOnly: true, message: TRY_LATER,
+  render: (req, res, msg) => res.render('admin-login', { error: msg }),
+});
+const registerLimiter = makeLimiter({
+  windowMs: 60 * MINUTE, limit: 20, message: 'Too many sign-ups from this network. Try again later.',
+  render: (req, res, msg) => res.render('auth', { activeForm: 'register', error: msg, success: '' }),
+});
+const forgotLimiter = makeLimiter({
+  windowMs: 15 * MINUTE, limit: 8, message: TRY_LATER,
+  render: (req, res, msg) => res.render('forgot-password', { error: msg, success: '' }),
+});
+const verifyResendLimiter = makeLimiter({
+  windowMs: 15 * MINUTE, limit: 8, message: TRY_LATER,
+  render: (req, res, msg) => res.render('verify', { email: req.session.verifyEmail || '', error: msg, success: '' }),
+});
+const resetResendLimiter = makeLimiter({
+  windowMs: 15 * MINUTE, limit: 8, message: TRY_LATER,
+  render: (req, res, msg) => res.render('reset-password', { email: req.session.resetEmail || '', error: msg, success: '' }),
+});
+
 
 function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -63,7 +111,7 @@ router.get('/login', redirectIfLoggedIn, (req, res) => {
 });
 
 // Handle login
-router.post('/login', redirectIfLoggedIn, async (req, res) => {
+router.post('/login', studentLoginLimiter, redirectIfLoggedIn, async (req, res) => {
   try {
     const email = (req.body.email || '').trim().toLowerCase();
     const password = req.body.password || '';
@@ -102,7 +150,7 @@ router.post('/login', redirectIfLoggedIn, async (req, res) => {
 });
 
 // Handle registration (always creates a student, who must verify the email)
-router.post('/register', redirectIfLoggedIn, async (req, res) => {
+router.post('/register', registerLimiter, redirectIfLoggedIn, async (req, res) => {
   try {
     const name = (req.body.name || '').trim();
     const email = (req.body.email || '').trim().toLowerCase();
@@ -153,7 +201,7 @@ router.get('/admin/login', redirectIfLoggedIn, (req, res) => {
   res.render('admin-login', { error: '' });
 });
 
-router.post('/admin/login', redirectIfLoggedIn, async (req, res) => {
+router.post('/admin/login', adminLoginLimiter, redirectIfLoggedIn, async (req, res) => {
   try {
     const email = (req.body.email || '').trim().toLowerCase();
     const password = req.body.password || '';
@@ -244,7 +292,7 @@ router.post('/verify', redirectIfLoggedIn, async (req, res) => {
   }
 });
 
-router.post('/verify/resend', redirectIfLoggedIn, async (req, res) => {
+router.post('/verify/resend', verifyResendLimiter, redirectIfLoggedIn, async (req, res) => {
   try {
     const email = req.session.verifyEmail;
     if (!email) return res.redirect('/login');
@@ -306,7 +354,7 @@ router.get('/forgot-password', redirectIfLoggedIn, (req, res) => {
 });
 
 // Email a reset code, then open the code page
-router.post('/forgot-password', redirectIfLoggedIn, async (req, res) => {
+router.post('/forgot-password', forgotLimiter, redirectIfLoggedIn, async (req, res) => {
   try {
     const email = (req.body.email || '').trim().toLowerCase();
 
@@ -401,7 +449,7 @@ router.post('/reset-password', redirectIfLoggedIn, async (req, res) => {
   }
 });
 
-router.post('/reset-password/resend', redirectIfLoggedIn, async (req, res) => {
+router.post('/reset-password/resend', resetResendLimiter, redirectIfLoggedIn, async (req, res) => {
   try {
     const email = req.session.resetEmail;
     if (!email) return res.redirect('/forgot-password');

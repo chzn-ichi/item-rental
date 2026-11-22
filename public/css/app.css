@@ -545,3 +545,37 @@ body.is-loading::before {
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .switch-row p { margin: 0; }
 input[type="checkbox"] { width: 18px; height: 18px; flex-shrink: 0; accent-color: #3B82F6; cursor: pointer; }
+
+
+/* ---------- Language switcher (login pages) ---------- */
+.lang-fab {
+  position: fixed; top: 16px; left: 16px; z-index: 70;
+  display: flex; gap: 4px; padding: 4px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--glass-2);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+}
+.lang-fab a { padding: 6px 12px; border-radius: 999px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+.lang-fab a.on { background: var(--gradient); color: #fff; }
+
+
+/* ---------- Language picker and hiding Google's own toolbar ---------- */
+.lang-select {
+  padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px;
+  background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.skiptranslate iframe, .goog-te-banner-frame { display: none !important; }
+body { top: 0 !important; }
+.goog-te-gadget { display: none; }
+#goog-gt-tt, .goog-tooltip { display: none !important; }
+.goog-text-highlight { background: none !important; box-shadow: none !important; }
+
+/* ---------- Scrollable side rail (no visible scrollbar) ---------- */
+.rail { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -ms-overflow-style: none; }
+.rail::-webkit-scrollbar { display: none; }
+.rail-brand, .rail-link { flex-shrink: 0; }
+
+@media (max-width: 820px) {
+  .rail { overflow-x: auto; overflow-y: hidden; }
+  .rail-links { flex: 1 0 auto; }
+  .rail-link { flex: 0 0 auto; min-width: 46px; }
+}

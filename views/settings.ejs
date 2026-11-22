@@ -1,22 +1,22 @@
-<%- include('partials/layout-top', { title: 'Settings', activePage: 'settings' }) %>
+<%- include('partials/layout-top', { title: t('settings.title'), activePage: 'settings' }) %>
 
 <div class="narrow">
     <div class="page-head">
         <div>
-            <h1 class="page-title">Settings</h1>
-            <p class="page-sub">Choose how UniRent looks and what it sends you.</p>
+            <h1 class="page-title"><%= t('settings.title') %></h1>
+            <p class="page-sub"><%= t('settings.subtitle') %></p>
         </div>
     </div>
 
     <%- include('partials/messages', { success: success, error: error }) %>
 
     <div class="table-container">
-        <h3>Appearance</h3>
+        <h3><%= t('settings.appearance') %></h3>
         <div class="card-body">
-            <p class="form-hint" style="margin-top: 0;">Your choice is saved in this browser.</p>
+            <p class="form-hint" style="margin-top: 0;"><%= t('settings.appearanceHint') %></p>
             <div class="seg">
-                <button type="button" class="seg-btn" data-theme-set="dark">Dark</button>
-                <button type="button" class="seg-btn" data-theme-set="light">Light</button>
+                <button type="button" class="seg-btn" data-theme-set="dark"><%= t('settings.dark') %></button>
+                <button type="button" class="seg-btn" data-theme-set="light"><%= t('settings.light') %></button>
             </div>
         </div>
     </div>
@@ -87,12 +87,10 @@
     <% } %>
 
     <div class="table-container">
-        <h3>Language</h3>
+        <h3><%= t('settings.language') %></h3>
         <div class="card-body">
-            <select class="field" disabled aria-label="Language">
-                <option>English</option>
-            </select>
-            <p class="form-hint">More languages are coming soon.</p>
+            <%- include('partials/lang-select') %>
+            <p class="form-hint">Pages are translated automatically by Google Translate, so some words may not be exact. Emails stay in English.</p>
         </div>
     </div>
 

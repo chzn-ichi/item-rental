@@ -37,9 +37,9 @@
                 <% rentals.forEach(r => { %>
                     <% const p = r.penalty; const open = !p.paid && !p.waived; %>
                     <tr>
-                        <td><%= r.user ? r.user.name : '—' %></td>
-                        <td><%= r.user ? r.user.email : '—' %></td>
-                        <td><%= r.itemName %> <small>(<%= r.itemCode %>)</small></td>
+                        <td><span translate="no"><%= r.user ? r.user.name : '—' %></span></td>
+                        <td><span translate="no"><%= r.user ? r.user.email : '—' %></span></td>
+                        <td><span translate="no"><%= r.itemName %></span> <small>(<span translate="no"><%= r.itemCode %></span>)</small></td>
                         <td><%= p.reason %></td>
                         <td><strong><%= helpers.formatMoney(p.amount) %></strong></td>
                         <td><%= helpers.formatDate(r.returnDate) %></td>
