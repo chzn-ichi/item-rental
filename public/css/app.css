@@ -579,3 +579,6 @@ body { top: 0 !important; }
   .rail-links { flex: 1 0 auto; }
   .rail-link { flex: 0 0 auto; min-width: 46px; }
 }
+
+.late-note { width: 100%; font-size: 13px; color: var(--warning); }
+.check-inline { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; color: var(--muted); }

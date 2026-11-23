@@ -8,6 +8,9 @@ const settingSchema = new mongoose.Schema(
     maxLoanDays: { type: Number, default: 30, min: 1 },
     maxRentals: { type: Number, default: 3, min: 1 },
     blockOnPenalty: { type: Boolean, default: true },
+    lateFeePerDay: { type: Number, default: 0, min: 0 },
+    lateGraceDays: { type: Number, default: 0, min: 0 },
+    lateFeeCap: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true }
 );

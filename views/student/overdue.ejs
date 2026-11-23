@@ -7,13 +7,19 @@
     </div>
 </div>
 
+<% if (rules.lateFeePerDay > 0) { %>
+    <div class="alert alert-warning" role="status">
+        Late fee: <%= helpers.formatMoney(rules.lateFeePerDay) %> per day<% if (rules.lateGraceDays > 0) { %>, after <%= rules.lateGraceDays %> grace day<%= rules.lateGraceDays === 1 ? '' : 's' %><% } %><% if (rules.lateFeeCap > 0) { %>, up to <%= helpers.formatMoney(rules.lateFeeCap) %><% } %>. It's added to your penalties when your return is processed.
+    </div>
+<% } %>
+
 <div class="table-container">
     <% if (rentals.length > 0) { %>
         <table class="data-table">
             <thead>
                 <tr>
                     <th>Item code</th><th>Item name</th><th>Category</th>
-                    <th>Borrow date</th><th>Due date</th><th>Days overdue</th><th>Status</th>
+                    <th>Borrow date</th><th>Due date</th><th>Days overdue</th><% if (rules.lateFeePerDay > 0) { %><th>Late fee so far</th><% } %><th>Status</th>
                 </tr>
             </thead>
             <tbody>
@@ -25,6 +31,7 @@
                         <td><%= helpers.formatDate(r.borrowDate) %></td>
                         <td><%= helpers.formatDate(r.dueDate) %></td>
                         <td><span class="text-danger"><%= helpers.daysOverdue(r.dueDate) %> days</span></td>
+                        <% if (rules.lateFeePerDay > 0) { %><td><strong><%= helpers.formatMoney(helpers.lateInfo(r.dueDate, new Date(), rules).fee) %></strong></td><% } %>
                         <td><%- helpers.rentalStatusBadge(r.status) %></td>
                     </tr>
                 <% }) %>

@@ -38,6 +38,44 @@
     </a>
 </div>
 
+
+<h2 class="section-label">My activity</h2>
+<div id="my-charts-error" class="alert alert-error" hidden>Couldn't load your activity. Refresh the page to try again.</div>
+
+<div class="chart-grid">
+    <div class="table-container">
+        <h3>Requests per month</h3>
+        <div class="card-body">
+            <div class="skeleton chart-skel" data-skel></div>
+            <div class="chart-box" data-chart-content hidden>
+                <canvas id="chart-months" role="img" aria-label="Bar chart of your requests per month"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-label">On-time returns</div>
+        <div class="stat-value" id="on-time-rate">—</div>
+        <div class="stat-sub">Returned on or before the due date</div>
+    </div>
+</div>
+
+<div class="table-container">
+    <h3>Items you borrow most</h3>
+    <div class="card-body">
+        <div data-skel>
+            <div class="skeleton skel-line"></div>
+            <div class="skeleton skel-line"></div>
+            <div class="skeleton skel-line"></div>
+        </div>
+        <ul class="rank-list" id="my-top-list" data-chart-content hidden></ul>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="/js/student-charts.js" defer></script>
+
+
 <div class="section-card">
     <div class="section-header">
         <h2>Recent rentals</h2>

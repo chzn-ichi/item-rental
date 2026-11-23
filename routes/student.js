@@ -223,7 +223,7 @@ router.post('/my-rentals/return', async (req, res) => {
     if (mongoose.isValidObjectId(rentalId)) {
       updated = await Rental.findOneAndUpdate(
         { _id: rentalId, user: req.session.userId, status: 'approved' },
-        { status: 'pending_return' }
+        { status: 'pending_return', returnRequestedAt: new Date() }
       );
     }
 
@@ -397,6 +397,54 @@ router.post('/my-rentals/cancel', async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).send('Something went wrong.');
+  }
+});
+
+
+// ---------- Dashboard charts (JSON) ----------
+router.get('/api/my-stats', isStudent, async (req, res) => {
+  try {
+    const userId = new mongoose.Types.ObjectId(req.session.userId);
+
+    // Last 6 months, in Philippine time
+    const manila = new Date(Date.now() + 8 * 3600000);
+    const y = manila.getUTCFullYear();
+    const m = manila.getUTCMonth();
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      months.push({
+        start: new Date(Date.UTC(y, m - i, 1) - 8 * 3600000),
+        end: new Date(Date.UTC(y, m - i + 1, 1) - 8 * 3600000),
+      });
+    }
+
+    const [counts, topRows, returned] = await Promise.all([
+      Promise.all(months.map((r) => Rental.countDocuments({ user: userId, createdAt: { $gte: r.start, $lt: r.end } }))),
+      Rental.aggregate([
+        { $match: { user: userId, status: { $in: ['approved', 'pending_return', 'returned'] } } },
+        { $group: { _id: '$itemName', count: { $sum: 1 } } },
+        { $sort: { count: -1, _id: 1 } },
+        { $limit: 5 },
+      ]),
+      Rental.aggregate([
+        { $match: { user: userId, status: 'returned' } },
+        { $group: { _id: null, total: { $sum: 1 }, onTime: { $sum: { $cond: [{ $lte: ['$returnDate', '$dueDate'] }, 1, 0] } } } },
+      ]),
+    ]);
+
+    const r = returned[0] || { total: 0, onTime: 0 };
+    res.json({
+      months: months.map((r2, i) => ({
+        label: r2.start.toLocaleDateString('en-US', { month: 'short', timeZone: 'Asia/Manila' }),
+        count: counts[i],
+      })),
+      top: topRows.map((t) => ({ name: t._id, count: t.count })),
+      returned: r.total,
+      onTime: r.onTime,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Something went wrong.' });
   }
 });
 

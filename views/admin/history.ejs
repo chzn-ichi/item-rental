@@ -27,8 +27,8 @@
             <tbody>
                 <% rentals.forEach(r => { %>
                     <tr>
-                        <td><span translate="no"><span translate="no"><%= r.user ? r.user.name : '—' %></span></span></td>
-                        <td><span translate="no"><span translate="no"><%= r.user ? r.user.email : '—' %></span></span></td>
+                        <td><span translate="no"><%= r.user ? r.user.name : '—' %></span></td>
+                        <td><span translate="no"><%= r.user ? r.user.email : '—' %></span></td>
                         <td><span translate="no"><%= r.itemCode %></span></td>
                         <td><span translate="no"><%= r.itemName %></span></td>
                         <td><%- helpers.categoryBadge(r.category) %></td>

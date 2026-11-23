@@ -66,6 +66,9 @@ router.post('/settings/loan-rules', isAdmin, async (req, res) => {
     const maxLoanDays = Number.parseInt(req.body.max_days, 10);
     const maxRentals = Number.parseInt(req.body.max_rentals, 10);
     const blockOnPenalty = req.body.block_on_penalty === 'on';
+    const lateFeePerDay = Math.round(Number(req.body.late_fee_per_day || 0) * 100) / 100;
+    const lateGraceDays = Number.parseInt(req.body.late_grace_days || '0', 10);
+    const lateFeeCap = Math.round(Number(req.body.late_fee_cap || 0) * 100) / 100;
 
     const inRange = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
 
@@ -73,8 +76,11 @@ router.post('/settings/loan-rules', isAdmin, async (req, res) => {
     if (!inRange(defaultLoanDays, 1, 90)) return back(req, res, 'error', 'The default loan must be between 1 and 90 days.');
     if (defaultLoanDays > maxLoanDays) return back(req, res, 'error', 'The default loan can\'t be longer than the maximum.');
     if (!inRange(maxRentals, 1, 10)) return back(req, res, 'error', 'Rentals per student must be between 1 and 10.');
+    if (!Number.isFinite(lateFeePerDay) || lateFeePerDay < 0 || lateFeePerDay > 10000) return back(req, res, 'error', 'The late fee per day must be between 0 and 10,000.');
+    if (!inRange(lateGraceDays, 0, 30)) return back(req, res, 'error', 'Grace days must be between 0 and 30.');
+    if (!Number.isFinite(lateFeeCap) || lateFeeCap < 0 || lateFeeCap > 100000) return back(req, res, 'error', 'The late fee cap must be between 0 and 100,000.');
 
-    await saveSettings({ defaultLoanDays, maxLoanDays, maxRentals, blockOnPenalty });
+    await saveSettings({ defaultLoanDays, maxLoanDays, maxRentals, blockOnPenalty, lateFeePerDay, lateGraceDays, lateFeeCap });
     back(req, res, 'success', 'Loan rules saved.');
   } catch (err) {
     console.error(err);

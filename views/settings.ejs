@@ -41,8 +41,20 @@
                         <label>Rentals per student</label>
                         <input type="number" name="max_rentals" value="<%= loanRules.maxRentals %>" min="1" max="10" required class="field">
                     </div>
+                    <div>
+                        <label>Late fee per day (₱)</label>
+                        <input type="number" name="late_fee_per_day" value="<%= loanRules.lateFeePerDay %>" min="0" step="0.01" class="field">
+                    </div>
+                    <div>
+                        <label>Grace days</label>
+                        <input type="number" name="late_grace_days" value="<%= loanRules.lateGraceDays %>" min="0" max="30" class="field">
+                    </div>
+                    <div>
+                        <label>Late fee cap (₱)</label>
+                        <input type="number" name="late_fee_cap" value="<%= loanRules.lateFeeCap %>" min="0" step="0.01" class="field">
+                    </div>
                 </div>
-                <p class="form-hint">The default loan pre-fills the due date when you approve a request. The maximum is how far ahead you can set or extend a deadline. Rentals per student counts pending, approved, and waiting-for-return rentals.</p>
+                <p class="form-hint">Late fee per day: 0 turns late fees off. Grace days are free days after the due date. The cap is the most one rental can be charged, and 0 means no cap. The late fee is added to the penalty when the admin processes the return.</p>
 
                 <div class="switch-row" style="margin-top: 16px;">
                     <div>

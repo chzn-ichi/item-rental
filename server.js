@@ -74,6 +74,8 @@ app.use(exposeUser);
 app.use(cookieParser());
 app.use(i18n);
 
+app.use('/api', express.json(), require('./routes/api'));
+
 // Dev-only account switcher (see .env: ENABLE_TEST_AS)
 if (process.env.ENABLE_TEST_AS === 'true' && process.env.NODE_ENV !== 'production') {
   console.log('Test-as switcher is ON (dev only).');

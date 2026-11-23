@@ -11,6 +11,8 @@ const penaltySchema = new mongoose.Schema(
     waived: { type: Boolean, default: false },
     paidAt: { type: Date },
     paidBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    lateDays: { type: Number, default: 0 },
+    lateFee: { type: Number, default: 0 },
   },
   { _id: false }
 );
@@ -36,11 +38,14 @@ const rentalSchema = new mongoose.Schema(
     returnDate: { type: Date },
     returnCondition: { type: String, enum: ['good', 'dirty', 'damaged'] },
 
+    returnRequestedAt: { type: Date },
+
     penalty: { type: penaltySchema, default: undefined },
 
     // Email reminder flags, so each reminder is only sent once
     dueSoonNotified: { type: Boolean, default: false },
     overdueNotified: { type: Boolean, default: false },
+
   },
   { timestamps: true }
 );

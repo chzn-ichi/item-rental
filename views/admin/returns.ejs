@@ -16,6 +16,7 @@
             </thead>
             <tbody>
                 <% pending.forEach(r => { %>
+                    <% const late = lateById[String(r._id)]; %>
                     <tr>
                         <td><strong><span translate="no"><%= r.user ? r.user.name : '—' %></span></strong></td>
                         <td><span translate="no"><%= r.user ? r.user.email : '—' %></span></td>
@@ -28,6 +29,12 @@
                                   data-confirm="The condition and penalty can't be changed after this."
                                   data-confirm-title="Process return" data-confirm-label="Process">
                                 <input type="hidden" name="rental_id" value="<%= r._id %>">
+                                <% if (late && late.fee > 0) { %>
+                                    <div class="late-note">
+                                        Late <%= late.days %> day<%= late.days === 1 ? '' : 's' %>: <strong><%= helpers.formatMoney(late.fee) %></strong>
+                                        <label class="check-inline"><input type="checkbox" name="waive_late"> Waive late fee</label>
+                                    </div>
+                                <% } %>
                                 <select name="condition" required class="select-sm"
                                         onchange="this.form.penalty_amount.disabled = this.value !== 'damaged'">
                                     <option value="">Select condition</option>

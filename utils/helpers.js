@@ -70,8 +70,16 @@ function dateInputValue(date, plusDays = 0) {
   return d.toISOString().slice(0, 10);
 }
 
+// Late days and fee for a rental, counted up to the given moment
+function lateInfo(dueDate, until, rules) {
+  const rawDays = Math.max(0, Math.ceil((new Date(until) - new Date(dueDate)) / 86400000));
+  const days = Math.max(0, rawDays - (rules.lateGraceDays || 0));
+  let fee = days * (rules.lateFeePerDay || 0);
+  if (rules.lateFeeCap > 0) fee = Math.min(fee, rules.lateFeeCap);
+  return { rawDays, days, fee: Math.round(fee * 100) / 100 };
+}
 
 module.exports = {
   esc, itemStatusBadge, rentalStatusBadge, categoryBadge,
-  penaltyBadge, formatDate, formatMoney, daysOverdue, dateInputValue
+  penaltyBadge, formatDate, formatMoney, daysOverdue, dateInputValue, lateInfo
 };

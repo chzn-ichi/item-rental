@@ -4,7 +4,7 @@ const Item = require('../models/Item');
 const Rental = require('../models/Rental');
 const User = require('../models/User');
 const { isAdmin } = require('../middleware/auth');
-const { dateInputValue } = require('../utils/helpers');
+const { dateInputValue, lateInfo } = require('../utils/helpers');
 const { getSettings } = require('../utils/settings');
 const {
   sendRentalApprovedEmail,
@@ -386,11 +386,18 @@ router.post('/rentals/:id/reject', safe(async (req, res) => {
 
 // ---------- Process Returns ----------
 router.get('/returns', safe(async (req, res) => {
-  const [pending, recent] = await Promise.all([
+  const [pending, recent, rules] = await Promise.all([
     Rental.find({ status: 'pending_return' }).sort({ updatedAt: 1 }).populate('user', 'name email'),
     Rental.find({ status: 'returned' }).sort({ returnDate: -1 }).limit(10).populate('user', 'name'),
+    getSettings(),
   ]);
-  res.render('admin/returns', { pending, recent });
+
+  const lateById = {};
+  pending.forEach((r) => {
+    lateById[String(r._id)] = lateInfo(r.dueDate, r.returnRequestedAt || new Date(), rules);
+  });
+
+  res.render('admin/returns', { pending, recent, lateById });
 }));
 
 router.post('/returns/process', safe(async (req, res) => {
@@ -401,25 +408,41 @@ router.post('/returns/process', safe(async (req, res) => {
     return go(req, res, back, 'error', 'Invalid return details.');
   }
 
-  // Penalty is optional, and only applies to damaged items
-  let amount = 0;
+  // Damage penalty is optional, and only applies to damaged items
+  let damage = 0;
   const raw = (req.body.penalty_amount || '').trim();
   if (condition === 'damaged' && raw !== '') {
-    amount = Number(raw);
-    if (!Number.isFinite(amount) || amount < 0) {
+    damage = Number(raw);
+    if (!Number.isFinite(damage) || damage < 0) {
       return go(req, res, back, 'error', 'Penalty must be a valid amount.');
     }
   }
 
+  const current = await Rental.findOne({ _id: rentalId, status: 'pending_return' });
+  if (!current) return go(req, res, back, 'error', 'Rental not found or already processed.');
+
+  // Late fee is counted until the student asked to return, and recomputed here (not trusted from the form)
+  const rules = await getSettings();
+  const late = lateInfo(current.dueDate, current.returnRequestedAt || new Date(), rules);
+  const lateFee = req.body.waive_late === 'on' ? 0 : late.fee;
+  const total = Math.round((damage + lateFee) * 100) / 100;
+
   const update = { status: 'returned', returnDate: new Date(), returnCondition: condition };
-  if (amount > 0) {
-    update.penalty = { amount, reason: 'Damaged item', paid: false, waived: false };
+  if (total > 0) {
+    const parts = [];
+    if (damage > 0) parts.push('Damaged item');
+    if (lateFee > 0) parts.push(`Late return (${late.days} day${late.days === 1 ? '' : 's'})`);
+    update.penalty = {
+      amount: total,
+      reason: parts.join(' + '),
+      lateDays: lateFee > 0 ? late.days : 0,
+      lateFee,
+      paid: false,
+      waived: false,
+    };
   }
 
-  const rental = await Rental.findOneAndUpdate(
-    { _id: rentalId, status: 'pending_return' },
-    update
-  );
+  const rental = await Rental.findOneAndUpdate({ _id: rentalId, status: 'pending_return' }, update);
   if (!rental) return go(req, res, back, 'error', 'Rental not found or already processed.');
 
   const itemStatus = { good: 'available', dirty: 'maintenance', damaged: 'damaged' }[condition];
@@ -429,17 +452,20 @@ router.post('/returns/process', safe(async (req, res) => {
     itemName: rental.itemName,
     itemCode: rental.itemCode,
     condition,
-    penaltyAmount: amount,
+    penaltyAmount: total,
   });
 
+  const peso = (n) => `\u20B1${n.toFixed(2)}`;
   const messages = {
     good: 'Item returned successfully. Condition: Good.',
     dirty: 'Item returned. Condition: Dirty. It is now Under Maintenance until you mark it available.',
-    damaged: amount > 0
-      ? `Item marked as damaged. Penalty of \u20B1${amount.toFixed(2)} added.`
+    damaged: damage > 0
+      ? `Item marked as damaged. Penalty of ${peso(damage)} added.`
       : 'Item marked as damaged. No penalty added.',
   };
-  go(req, res, back, 'success', messages[condition]);
+  let msg = messages[condition];
+  if (lateFee > 0) msg += ` Late fee of ${peso(lateFee)} added (${late.days} day${late.days === 1 ? '' : 's'}).`;
+  go(req, res, back, 'success', msg);
 }));
 
 // ---------- Penalties ----------
