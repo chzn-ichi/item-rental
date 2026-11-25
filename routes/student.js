@@ -402,7 +402,7 @@ router.post('/my-rentals/cancel', async (req, res) => {
 
 
 // ---------- Dashboard charts (JSON) ----------
-router.get('/api/my-stats', isStudent, async (req, res) => {
+router.get('/stats/me', isStudent, async (req, res) => {
   try {
     const userId = new mongoose.Types.ObjectId(req.session.userId);
 

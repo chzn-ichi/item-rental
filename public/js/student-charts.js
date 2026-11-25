@@ -73,7 +73,7 @@
     drawList();
   }
 
-  fetch('/api/my-stats', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+  fetch('/stats/me', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
     .then((r) => {
       if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) throw new Error('bad response');
       return r.json();
