@@ -27,14 +27,16 @@ const PREFIX = { Electronics: 'ELE', 'Board and Card Games': 'GAM', 'Sports Equi
 
 // [category, name, units, popularity]
 const CATALOG = [
-  ['Electronics', 'Extension Cord', 2, 5], ['Electronics', 'Electric Fan', 2, 4], ['Electronics', 'Phone Charger', 1, 3],
-  ['Electronics', 'Power Bank', 1, 3], ['Electronics', 'Hair Dryer', 1, 2],
-  ['Board and Card Games', 'Chess Set', 1, 2], ['Board and Card Games', 'Uno Cards', 2, 5],
-  ['Board and Card Games', 'Monopoly', 1, 3], ['Board and Card Games', 'Scrabble', 1, 1],
-  ['Sports Equipment', 'Basketball', 2, 6], ['Sports Equipment', 'Volleyball', 1, 3],
-  ['Sports Equipment', 'Badminton Set', 1, 3], ['Sports Equipment', 'Table Tennis Set', 1, 2],
-  ['Apparel', 'Raincoat', 2, 3], ['Apparel', 'Formal Blazer', 1, 2], ['Apparel', 'Lab Gown', 1, 2],
+  ['Electronics', 'Extension Cord', 3, 5], ['Electronics', 'Electric Fan', 2, 4], ['Electronics', 'Phone Charger', 2, 3],
+  ['Electronics', 'Power Bank', 2, 3], ['Electronics', 'Hair Dryer', 1, 2], ['Electronics', 'Clothes Iron', 2, 3],
+  ['Electronics', 'Rice Cooker', 1, 2], ['Electronics', 'Bluetooth Speaker', 1, 2], ['Electronics', 'Electric Kettle', 1, 2],
+  ['Board and Card Games', 'Chess Set', 1, 2], ['Board and Card Games', 'Uno Cards', 2, 5], ['Board and Card Games', 'Monopoly', 1, 3],
+  ['Board and Card Games', 'Scrabble', 1, 1], ['Board and Card Games', 'Playing Cards', 2, 3], ['Board and Card Games', 'Jenga', 1, 2],
+  ['Sports Equipment', 'Basketball', 2, 6], ['Sports Equipment', 'Volleyball', 2, 3], ['Sports Equipment', 'Badminton Set', 2, 3],
+  ['Sports Equipment', 'Table Tennis Set', 1, 2], ['Sports Equipment', 'Frisbee', 1, 1], ['Sports Equipment', 'Jump Rope', 2, 1],
+  ['Apparel', 'Raincoat', 2, 3], ['Apparel', 'Formal Blazer', 1, 2], ['Apparel', 'Lab Gown', 2, 2],
   ['Others', 'Shoe Rug', 3, 4], ['Others', 'Tool Kit', 1, 2], ['Others', 'Sewing Kit', 1, 1], ['Others', 'Dust Pan Set', 1, 1],
+  ['Others', 'Umbrella', 3, 4], ['Others', 'Flashlight', 2, 2], ['Others', 'Study Lamp', 2, 3], ['Others', 'Laundry Basket', 2, 2],
 ];
 
 const STUDENTS = [
@@ -76,8 +78,8 @@ const STUDENTS = [
     const nextCode = (prefix) => {
       let code;
       do {
-        counter[prefix] = (counter[prefix] || 100) + 1;
-        code = `${prefix}-${counter[prefix]}`;
+        counter[prefix] = (counter[prefix] || 0) + 1;
+        code = `${prefix}-${String(counter[prefix]).padStart(3, '0')}`;
       } while (existing.has(code));
       existing.add(code);
       return code;

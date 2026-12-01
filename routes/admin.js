@@ -194,51 +194,66 @@ router.get('/items', safe(async (req, res) => {
   res.render('admin/items', { items, category, categories: Item.CATEGORIES, sort, sortOptions: ITEM_SORTS });
 }));
 
+
+const CODE_PREFIX = {
+  'Electronics': 'ELE',
+  'Board and Card Games': 'GAM',
+  'Sports Equipment': 'SPO',
+  'Apparel': 'APP',
+  'Others': 'OTH',
+};
+
+// Next free codes for a prefix: PREFIX-001, PREFIX-002, ... continuing after the highest number in use
+async function nextCodes(prefix, count) {
+  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rows = await Item.find({ itemCode: new RegExp(`^${escaped}-(\\d+)$`) }).select('itemCode').lean();
+  const highest = rows.reduce((max, r) => Math.max(max, parseInt(r.itemCode.split('-').pop(), 10)), 0);
+  return Array.from({ length: count }, (_, i) => `${prefix}-${String(highest + i + 1).padStart(3, '0')}`);
+}
+
+
 const MAX_BATCH = 100;
 
 router.post('/items/add', safe(async (req, res) => {
   const back = itemsUrl(req.body.back_category);
-  const code = (req.body.item_code || '').trim();
+  const typed = (req.body.item_code || '').trim();
   const itemName = (req.body.item_name || '').trim();
   const category = req.body.category;
   const status = ['available', 'maintenance', 'damaged'].includes(req.body.status) ? req.body.status : 'available';
   const quantity = Number.parseInt(req.body.quantity, 10) || 1;
 
-  if (!code || !itemName) return go(req, res, back, 'error', 'Please enter item code and name.');
+  if (!itemName) return go(req, res, back, 'error', 'Please enter the item name.');
   if (!Item.CATEGORIES.includes(category)) return go(req, res, back, 'error', 'Invalid category.');
   if (quantity < 1 || quantity > MAX_BATCH) {
     return go(req, res, back, 'error', `Quantity must be between 1 and ${MAX_BATCH}.`);
   }
 
-  // One unit: use the code exactly as typed
-  if (quantity === 1) {
+  // One unit with a code typed by the admin: use it exactly as typed
+  if (typed && quantity === 1) {
     try {
-      await Item.create({ itemCode: code, itemName, category, status });
+      await Item.create({ itemCode: typed, itemName, category, status });
     } catch (err) {
       if (err.code === 11000) return go(req, res, back, 'error', 'An item with that code already exists.');
       throw err;
     }
-    return go(req, res, back, 'success', 'Item added successfully.');
+    return go(req, res, back, 'success', `Item added with code ${typed}.`);
   }
 
-  // Several units: the code is a prefix, numbered from the next free number
-  const prefix = code.replace(/-+$/, '');
-  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const existing = await Item.find({ itemCode: new RegExp(`^${escaped}-(\\d+)$`) }).select('itemCode');
-  const highest = existing.reduce((max, i) => Math.max(max, parseInt(i.itemCode.split('-').pop(), 10)), 0);
+  // Otherwise the code is automatic: a typed code is the prefix, a blank one uses the category prefix
+  const prefix = typed ? typed.replace(/-+$/, '') : (CODE_PREFIX[category] || 'ITM');
 
-  const docs = [];
-  for (let n = 1; n <= quantity; n++) {
-    docs.push({ itemCode: `${prefix}-${String(highest + n).padStart(3, '0')}`, itemName, category, status });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const codes = await nextCodes(prefix, quantity);
+    try {
+      await Item.insertMany(codes.map((itemCode) => ({ itemCode, itemName, category, status })));
+      const range = codes.length === 1 ? codes[0] : `${codes[0]} to ${codes[codes.length - 1]}`;
+      return go(req, res, back, 'success',
+        codes.length === 1 ? `Item added with code ${range}.` : `${codes.length} items added (${range}).`);
+    } catch (err) {
+      if (err.code !== 11000) throw err; // another admin took a code a moment ago: try again
+    }
   }
-
-  try {
-    await Item.insertMany(docs);
-  } catch (err) {
-    if (err.code === 11000) return go(req, res, back, 'error', 'Some of those codes already exist. Try a different prefix.');
-    throw err;
-  }
-  go(req, res, back, 'success', `${quantity} items added (${docs[0].itemCode} to ${docs[docs.length - 1].itemCode}).`);
+  go(req, res, back, 'error', 'Could not create unique codes. Please try again.');
 }));
 
 router.post('/items/:id/edit', safe(async (req, res) => {

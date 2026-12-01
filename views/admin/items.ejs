@@ -12,12 +12,12 @@
     <form method="POST" action="/admin/items/add" class="card-body"
           data-confirm="Check that the details are correct before adding."
           data-confirm-title="Add item" data-confirm-label="Add item"
-          data-confirm-fields="item_code:Item code|item_name:Item name|category:Category|status:Initial status|quantity:Quantity">
+          data-confirm-fields="item_code:Item code (blank = automatic)|item_name:Item name|category:Category|status:Initial status|quantity:Quantity">
         <input type="hidden" name="back_category" value="<%= category %>">
         <div class="form-row">
             <div>
-                <label>Item code</label>
-                <input type="text" name="item_code" required placeholder="CAT-001" class="field">
+                <label>Item code <span class="muted">(optional)</span></label>
+                <input type="text" name="item_code" placeholder="Automatic, e.g. ELE-001" class="field">
             </div>
             <div>
                 <label>Item name</label>
@@ -43,7 +43,7 @@
             </div>
             <div><button type="submit" class="btn btn-primary btn-block">Add item</button></div>
         </div>
-        <p class="form-hint">A quantity above 1 creates numbered units. Enter a prefix such as MAT and you get MAT-001, MAT-002, and so on, continuing from the last number already used.</p>
+        <p class="form-hint">Leave the code blank and UniRent numbers the item from its category (ELE-001, GAM-001, and so on). A quantity above 1 creates consecutive codes. To use your own prefix, type it (for example MAT) and you get MAT-001, MAT-002.</p>
     </form>
 </div>
 
