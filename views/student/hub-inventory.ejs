@@ -1,0 +1,103 @@
+<%- include('../partials/student-top', { title: hub.name, activePage: 'hubs' }) %>
+
+<%
+  const blocked = penalty.count > 0;
+  const atLimit = inProgress >= maxRentals;
+%>
+
+<a href="/hubs" class="back-link"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back to Hubs</a>
+
+<%- include('../partials/messages', { success: success, error: error }) %>
+
+<section class="hubhead">
+    <div class="hubc-code hubhead-code notranslate" translate="no"><%= hub.code %></div>
+
+    <div>
+        <h1 class="notranslate" translate="no"><%= hub.name %></h1>
+        <p class="hubhead-count"><%= availableTotal %> of <%= total %> item<%= total === 1 ? '' : 's' %> available</p>
+        <ul class="hubc-meta">
+            <% if (hub.location) { %><li><i class="ti ti-map-pin" aria-hidden="true"></i><%= hub.location %></li><% } %>
+            <% if (hub.hours) { %><li><i class="ti ti-clock" aria-hidden="true"></i><%= hub.hours %></li><% } %>
+            <% if (hub.contact) { %><li><i class="ti ti-mail" aria-hidden="true"></i><%= hub.contact %></li><% } %>
+        </ul>
+    </div>
+
+    <div class="hubhead-rules">
+        <span class="hubc-label">Rental info</span>
+        <ul>
+            <li>Up to <%= maxRentals %> rentals at a time</li>
+            <li>Usual loan: <%= rules.defaultLoanDays %> days, set by the officer when approving</li>
+            <% if (rules.lateFeePerDay > 0) { %><li>Late fee: <%= helpers.formatMoney(rules.lateFeePerDay) %> per day<%= rules.lateGraceDays > 0 ? ' after ' + rules.lateGraceDays + ' grace day' + (rules.lateGraceDays === 1 ? '' : 's') : '' %></li><% } %>
+            <% if (rules.blockOnPenalty) { %><li>An unpaid penalty pauses borrowing</li><% } %>
+        </ul>
+    </div>
+</section>
+
+<% if (blocked) { %>
+    <div class="alert alert-error" role="alert">
+        You have an unpaid penalty of <%= helpers.formatMoney(penalty.total) %>. Settle it with the rental officer to borrow again.
+    </div>
+<% } else if (atLimit) { %>
+    <div class="alert alert-warning" role="alert">
+        You already have <%= inProgress %> rental(s) in progress. The maximum is <%= maxRentals %>.
+    </div>
+<% } %>
+
+<div class="search-box">
+    <i class="ti ti-search" aria-hidden="true"></i>
+    <input type="text" data-search placeholder="Search this hub's items" aria-label="Search this hub's items" autocomplete="off">
+</div>
+
+<form method="GET" action="/hubs/<%= hub.code %>" class="filter-bar">
+    <select name="category" class="filter-select <%= category !== 'all' ? 'on' : '' %>" onchange="this.form.submit()" aria-label="Category">
+        <option value="all">All categories</option>
+        <% categories.forEach(cat => { %>
+            <option value="<%= cat %>" <%= category === cat ? 'selected' : '' %>><%= cat %></option>
+        <% }) %>
+    </select>
+    <span class="filter-count">Showing <span id="result-count"><%= items.length %></span> item<%= items.length === 1 ? '' : 's' %></span>
+</form>
+
+<% if (category !== 'all') { %>
+    <div class="active-filters">
+        <a class="chip-x" href="/hubs/<%= hub.code %>"><%= category %> <i class="ti ti-x" aria-hidden="true"></i></a>
+        <a class="clear-all" href="/hubs/<%= hub.code %>">Clear all</a>
+    </div>
+<% } %>
+
+<% if (items.length > 0) { %>
+    <div class="item-grid">
+        <% items.forEach(item => { %>
+            <article class="item-card" data-search-item="<%= (item.itemName + ' ' + item.itemCode + ' ' + item.category).toLowerCase() %>">
+                <div class="item-thumb notranslate" translate="no"><%= item.itemCode %></div>
+                <div class="item-name notranslate" translate="no"><%= item.itemName %></div>
+                <div class="item-meta">
+                    <%- helpers.categoryBadge(item.category) %>
+                    <%- helpers.itemStatusBadge(item.status) %>
+                </div>
+                <% if (blocked) { %>
+                    <button class="btn btn-disabled btn-sm" disabled>Unpaid penalty</button>
+                <% } else if (atLimit) { %>
+                    <button class="btn btn-disabled btn-sm" disabled>Limit reached</button>
+                <% } else { %>
+                    <form method="POST" action="/borrow"
+                          data-confirm="Request to borrow <%= item.itemName %> (<%= item.itemCode %>) from <%= hub.name %>? <%= hub.location ? 'Once the officer approves it, pick it up at ' + hub.location + '. ' : '' %>It counts toward your limit of <%= maxRentals %> rentals until it is returned."
+                          data-confirm-title="Borrow this item" data-confirm-label="Request to borrow">
+                        <input type="hidden" name="item_id" value="<%= item._id %>">
+                        <input type="hidden" name="back_hub" value="<%= hub.code %>">
+                        <button type="submit" class="btn btn-primary btn-sm">Borrow</button>
+                    </form>
+                <% } %>
+            </article>
+        <% }) %>
+    </div>
+    <div class="table-container" id="search-empty" hidden>
+        <div class="empty-state"><p>No items match your search.</p></div>
+    </div>
+<% } else { %>
+    <div class="table-container">
+        <div class="empty-state"><p>No available items here right now. Try another category, or check back later.</p></div>
+    </div>
+<% } %>
+
+<%- include('../partials/student-bottom') %>

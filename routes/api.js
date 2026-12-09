@@ -15,6 +15,8 @@ const router = express.Router();
 const IN_PROGRESS = ["pending", "approved", "pending_return"];
 const TOKEN_DAYS = 30;
 
+const Hub = require('../models/Hub');
+
 if (!process.env.JWT_SECRET)
   console.warn(
     "JWT_SECRET is missing from .env, so the app API cannot log anyone in.",
@@ -284,6 +286,11 @@ router.post(
         });
     }
 
+    const target = await Item.findById(itemId).populate('hub', 'code active');
+    if (!target || (target.hub && !target.hub.active)) {
+      return res.status(409).json({ error: 'Item is no longer available.' });
+    }
+
     // Atomic claim: only succeeds if the item is STILL available
     const item = await Item.findOneAndUpdate(
       { _id: itemId, status: "available" },
@@ -301,6 +308,8 @@ router.post(
         itemCode: item.itemCode,
         itemName: item.itemName,
         category: item.category,
+        hub: target.hub ? target.hub._id : undefined,
+        hubCode: target.hub ? target.hub.code : undefined,
       });
     } catch (err) {
       await Item.updateOne({ _id: item._id }, { status: "available" });

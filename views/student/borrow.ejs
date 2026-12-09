@@ -3,6 +3,12 @@
 <%
   const blocked = penalty.count > 0;
   const atLimit = inProgress >= maxRentals;
+  const link = (c, h) => {
+    const p = [];
+    if (c && c !== 'all') p.push('category=' + encodeURIComponent(c));
+    if (h && h !== 'all') p.push('hub=' + encodeURIComponent(h));
+    return '/borrow' + (p.length ? '?' + p.join('&') : '');
+  };
 %>
 
 <div class="page-head">
@@ -27,37 +33,69 @@
 
 <div class="search-box">
     <i class="ti ti-search" aria-hidden="true"></i>
-    <input type="text" data-search placeholder="Search by name or code" aria-label="Search items" autocomplete="off">
+    <input type="text" data-search placeholder="Search by name, code, or hub" aria-label="Search items" autocomplete="off">
 </div>
 
-<div class="category-filter">
-    <a href="/borrow" class="filter-btn <%= category === 'all' ? 'active' : '' %>">All categories</a>
-    <% categories.forEach(cat => { %>
-        <a href="/borrow?category=<%= encodeURIComponent(cat) %>" class="filter-btn <%= category === cat ? 'active' : '' %>"><%= cat %></a>
-    <% }) %>
-</div>
+<form method="GET" action="/borrow" class="filter-bar">
+    <select name="hub" class="filter-select <%= hubFilter !== 'all' ? 'on' : '' %>" onchange="this.form.submit()" aria-label="Hub">
+        <option value="all">All hubs (<%= allCount %>)</option>
+        <% hubs.forEach(h => { %>
+            <option value="<%= h.code %>" class="notranslate" translate="no" <%= hubFilter === h.code ? 'selected' : '' %>><%= h.name %> (<%= hubCounts[String(h._id)] || 0 %>)</option>
+        <% }) %>
+    </select>
+    <select name="category" class="filter-select <%= category !== 'all' ? 'on' : '' %>" onchange="this.form.submit()" aria-label="Category">
+        <option value="all">All categories</option>
+        <% categories.forEach(cat => { %>
+            <option value="<%= cat %>" <%= category === cat ? 'selected' : '' %>><%= cat %></option>
+        <% }) %>
+    </select>
+    <span class="filter-count">
+        Showing <span id="result-count"><%= items.length %></span> item<%= items.length === 1 ? '' : 's' %> from <%= chosenHub ? chosenHub.code : 'all hubs' %>
+    </span>
+</form>
 
-<h2 class="section-label">Available items (<span id="result-count"><%= items.length %></span>)</h2>
+<% if (hubFilter !== 'all' || category !== 'all') { %>
+    <div class="active-filters">
+        <% if (hubFilter !== 'all') { %>
+            <a class="chip-x" href="<%= link(category, 'all') %>"><span class="notranslate" translate="no"><%= hubFilter %></span> <i class="ti ti-x" aria-hidden="true"></i></a>
+        <% } %>
+        <% if (category !== 'all') { %>
+            <a class="chip-x" href="<%= link('all', hubFilter) %>"><%= category %> <i class="ti ti-x" aria-hidden="true"></i></a>
+        <% } %>
+        <a class="clear-all" href="/borrow">Clear all</a>
+    </div>
+<% } %>
+
+<% if (chosenHub && (chosenHub.location || chosenHub.hours || chosenHub.contact)) { %>
+    <div class="hub-info">
+        <% if (chosenHub.location) { %><span><i class="ti ti-map-pin" aria-hidden="true"></i><%= chosenHub.location %></span><% } %>
+        <% if (chosenHub.hours) { %><span><i class="ti ti-clock" aria-hidden="true"></i><%= chosenHub.hours %></span><% } %>
+        <% if (chosenHub.contact) { %><span><i class="ti ti-mail" aria-hidden="true"></i><%= chosenHub.contact %></span><% } %>
+    </div>
+<% } %>
 
 <% if (items.length > 0) { %>
     <div class="item-grid">
         <% items.forEach(item => { %>
-            <article class="item-card" data-search-item="<%= (item.itemName + ' ' + item.itemCode + ' ' + item.category).toLowerCase() %>">
-                <div class="item-thumb"><span translate="no"><%= item.itemCode %></span></div>
+            <article class="item-card" data-search-item="<%= (item.itemName + ' ' + item.itemCode + ' ' + item.category + ' ' + (item.hub ? item.hub.code + ' ' + item.hub.name : '')).toLowerCase() %>">
+                <div class="item-thumb notranslate" translate="no"><%= item.itemCode %></div>
                 <div>
-                    <div class="item-name"><span translate="no"><%= item.itemName %></span></div>
+                    <div class="item-name notranslate" translate="no"><%= item.itemName %></div>
+                    <% if (item.hub && item.hub.location) { %>
+                        <small>Pickup: <%= item.hub.location %></small>
+                    <% } %>
                 </div>
                 <div class="item-meta">
                     <%- helpers.categoryBadge(item.category) %>
-                    <%- helpers.itemStatusBadge(item.status) %>
+                    <% if (item.hub) { %><span class="badge badge-hub notranslate" translate="no"><%= item.hub.code %></span><% } %>
                 </div>
                 <% if (blocked) { %>
                     <button class="btn btn-disabled btn-sm" disabled>Unpaid penalty</button>
                 <% } else if (atLimit) { %>
                     <button class="btn btn-disabled btn-sm" disabled>Limit reached</button>
                 <% } else { %>
-                    <form method="POST" action="/borrow?category=<%= encodeURIComponent(category) %>"
-                          data-confirm="Request to borrow <%= item.itemName %> (<%= item.itemCode %>)? It counts toward your limit of <%= maxRentals %> rentals until it's returned, and the admin must approve it first."
+                    <form method="POST" action="/borrow?category=<%= encodeURIComponent(category) %>&hub=<%= encodeURIComponent(hubFilter) %>"
+                          data-confirm="Request to borrow <%= item.itemName %> (<%= item.itemCode %>)<%= item.hub ? ' from ' + item.hub.name : '' %>? <%= item.hub && item.hub.location ? 'Once the officer approves it, pick it up at ' + item.hub.location + '. ' : '' %>It counts toward your limit of <%= maxRentals %> rentals until it is returned."
                           data-confirm-title="Borrow this item" data-confirm-label="Request to borrow">
                         <input type="hidden" name="item_id" value="<%= item._id %>">
                         <button type="submit" class="btn btn-primary btn-sm">Borrow</button>
@@ -71,7 +109,7 @@
     </div>
 <% } else { %>
     <div class="table-container">
-        <div class="empty-state"><p>No available items in this category.</p></div>
+        <div class="empty-state"><p>No available items here. Try another hub or category.</p></div>
     </div>
 <% } %>
 

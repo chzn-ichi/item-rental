@@ -14,6 +14,8 @@ const {
   sendDeadlineExtendedEmail,
 } = require('../utils/mailer');
 
+const Hub = require('../models/Hub');
+
 const router = express.Router();
 router.use(isAdmin); // every route in this file is admin-only
 
@@ -50,8 +52,12 @@ async function emailStudent(userId, sendFn, data) {
 }
 
 const validId = (id) => mongoose.isValidObjectId(id);
-const itemsUrl = (c) =>
-  Item.CATEGORIES.includes(c) ? `/admin/items?category=${encodeURIComponent(c)}` : '/admin/items';
+const itemsUrl = (c, h) => {
+  const p = [];
+  if (Item.CATEGORIES.includes(c)) p.push('category=' + encodeURIComponent(c));
+  if (h && String(h).toLowerCase() !== 'all' && /^[A-Za-z0-9]{2,8}$/.test(h)) p.push('hub=' + encodeURIComponent(h));
+  return '/admin/items' + (p.length ? '?' + p.join('&') : '');
+};
 const PENALTY_FILTERS = ['unpaid', 'paid', 'waived'];
 const penaltiesUrl = (s) =>
   PENALTY_FILTERS.includes(s) ? `/admin/penalties?status=${s}` : '/admin/penalties';
@@ -124,6 +130,25 @@ router.get('/dashboard', safe(async (req, res) => {
 }));
 
 
+// Builds the items filter from the category and hub choices on the Items page
+async function buildItemFilter(categoryQ, hubQ) {
+  const category = Item.CATEGORIES.includes(categoryQ) ? categoryQ : 'all';
+  const filter = {};
+  if (category !== 'all') filter.category = category;
+
+  let hub = 'all';
+  const code = String(hubQ || '').trim().toUpperCase();
+  if (code === 'NONE') {
+    hub = 'none';
+    filter.hub = null; // matches items with no hub
+  } else if (code && code !== 'ALL') {
+    const h = await Hub.findOne({ code }).select('_id code');
+    if (h) { hub = h.code; filter.hub = h._id; }
+  }
+  return { filter, category, hub };
+}
+
+
 const ITEM_SORTS = {
   category:  { label: 'Category, then code', sort: { category: 1, itemCode: 1 } },
   newest:    { label: 'Date added: newest first', sort: { createdAt: -1, _id: -1 } },
@@ -182,20 +207,24 @@ router.get('/api/stats', safe(async (req, res) => {
 
 // ---------- Manage Items ----------
 router.get('/items', safe(async (req, res) => {
-  const category = Item.CATEGORIES.includes(req.query.category) ? req.query.category : 'all';
+  const { filter, category, hub } = await buildItemFilter(req.query.category, req.query.hub);
   if (hasSort(req.query.sort)) req.session.itemSort = req.query.sort;
   const sort = hasSort(req.session.itemSort) ? req.session.itemSort : 'category';
 
-  const filter = category === 'all' ? {} : { category };
-  const items = await Item.find(filter)
-    .collation({ locale: 'en', numericOrdering: true })
-    .sort(ITEM_SORTS[sort].sort);
+  const [items, hubs] = await Promise.all([
+    Item.find(filter)
+      .collation({ locale: 'en', numericOrdering: true })
+      .sort(ITEM_SORTS[sort].sort)
+      .populate('hub', 'code name'),
+    Hub.find().sort({ active: -1, name: 1 }),
+  ]);
 
-  res.render('admin/items', { items, category, categories: Item.CATEGORIES, sort, sortOptions: ITEM_SORTS });
+  res.render('admin/items', { items, category, hub, hubs, categories: Item.CATEGORIES, sort, sortOptions: ITEM_SORTS });
 }));
 
 
 const CODE_PREFIX = {
+  'School Supplies': 'SUP',
   'Electronics': 'ELE',
   'Board and Card Games': 'GAM',
   'Sports Equipment': 'SPO',
@@ -215,7 +244,7 @@ async function nextCodes(prefix, count) {
 const MAX_BATCH = 100;
 
 router.post('/items/add', safe(async (req, res) => {
-  const back = itemsUrl(req.body.back_category);
+  const back = itemsUrl(req.body.back_category, req.body.back_hub);
   const typed = (req.body.item_code || '').trim();
   const itemName = (req.body.item_name || '').trim();
   const category = req.body.category;
@@ -228,15 +257,18 @@ router.post('/items/add', safe(async (req, res) => {
     return go(req, res, back, 'error', `Quantity must be between 1 and ${MAX_BATCH}.`);
   }
 
+  const hub = mongoose.isValidObjectId(req.body.hub) ? await Hub.findOne({ _id: req.body.hub, active: true }) : null;
+  if (!hub) return go(req, res, back, 'error', 'Choose an active hub for this item.');
+
   // One unit with a code typed by the admin: use it exactly as typed
   if (typed && quantity === 1) {
     try {
-      await Item.create({ itemCode: typed, itemName, category, status });
+      await Item.create({ itemCode: typed, itemName, category, status, hub: hub._id });
     } catch (err) {
       if (err.code === 11000) return go(req, res, back, 'error', 'An item with that code already exists.');
       throw err;
     }
-    return go(req, res, back, 'success', `Item added with code ${typed}.`);
+    return go(req, res, back, 'success', `Item added to ${hub.code} with code ${typed}.`);
   }
 
   // Otherwise the code is automatic: a typed code is the prefix, a blank one uses the category prefix
@@ -245,10 +277,10 @@ router.post('/items/add', safe(async (req, res) => {
   for (let attempt = 0; attempt < 3; attempt++) {
     const codes = await nextCodes(prefix, quantity);
     try {
-      await Item.insertMany(codes.map((itemCode) => ({ itemCode, itemName, category, status })));
+      await Item.insertMany(codes.map((itemCode) => ({ itemCode, itemName, category, status, hub: hub._id })));
       const range = codes.length === 1 ? codes[0] : `${codes[0]} to ${codes[codes.length - 1]}`;
       return go(req, res, back, 'success',
-        codes.length === 1 ? `Item added with code ${range}.` : `${codes.length} items added (${range}).`);
+        codes.length === 1 ? `Item added to ${hub.code} with code ${range}.` : `${codes.length} items added to ${hub.code} (${range}).`);
     } catch (err) {
       if (err.code !== 11000) throw err; // another admin took a code a moment ago: try again
     }
@@ -257,7 +289,7 @@ router.post('/items/add', safe(async (req, res) => {
 }));
 
 router.post('/items/:id/edit', safe(async (req, res) => {
-  const back = itemsUrl(req.body.back_category);
+  const back = itemsUrl(req.body.back_category, req.body.back_hub);
   const itemCode = (req.body.item_code || '').trim();
   const itemName = (req.body.item_name || '').trim();
   const category = req.body.category;
@@ -266,22 +298,49 @@ router.post('/items/:id/edit', safe(async (req, res) => {
     return go(req, res, back, 'error', 'Invalid item details.');
   }
 
+  const current = await Item.findById(req.params.id);
+  if (!current) return go(req, res, back, 'error', 'Item not found.');
+
+  // Changing the hub: the new hub must be active, and an item out on rental can't move
+  let hubId = current.hub;
+  const wanted = String(req.body.hub || '');
+  if (wanted !== String(current.hub || '')) {
+    if (!mongoose.isValidObjectId(wanted) || !(await Hub.exists({ _id: wanted, active: true }))) {
+      return go(req, res, back, 'error', 'Choose an active hub.');
+    }
+    if (current.status === 'rented') {
+      return go(req, res, back, 'error', "This item is out on rental, so it can't move to another hub yet.");
+    }
+    hubId = wanted;
+  }
+
   let item;
   try {
-    item = await Item.findByIdAndUpdate(req.params.id, { itemCode, itemName, category }, { new: true });
+    item = await Item.findByIdAndUpdate(req.params.id, { itemCode, itemName, category, hub: hubId }, { new: true });
   } catch (err) {
     if (err.code === 11000) return go(req, res, back, 'error', 'An item with that code already exists.');
     throw err;
   }
-  if (!item) return go(req, res, back, 'error', 'Item not found.');
 
-  // Keep the copies stored inside rentals in sync
+  // Keep the copies stored inside rentals in sync (a rental keeps the hub it was borrowed from)
   await Rental.updateMany({ item: item._id }, { itemCode, itemName, category });
   go(req, res, back, 'success', 'Item details updated.');
 }));
 
+
+router.post('/items/move-hub', safe(async (req, res) => {
+  const back = itemsUrl(req.body.back_category, req.body.back_hub);
+  const hub = mongoose.isValidObjectId(req.body.hub) ? await Hub.findOne({ _id: req.body.hub, active: true }) : null;
+  if (!hub) return go(req, res, back, 'error', 'Choose an active hub.');
+
+  const { filter } = await buildItemFilter(req.body.back_category, req.body.back_hub);
+  const result = await Item.updateMany({ ...filter, status: { $ne: 'rented' } }, { hub: hub._id });
+  go(req, res, back, 'success', `${result.modifiedCount} item(s) moved to ${hub.name}. Items out on rental were left where they are.`);
+}));
+
+
 router.post('/items/:id/status', safe(async (req, res) => {
-  const back = itemsUrl(req.body.back_category);
+  const back = itemsUrl(req.body.back_category, req.body.back_hub);
   const status = req.body.status;
 
   if (!validId(req.params.id) || !['available', 'maintenance', 'damaged'].includes(status)) {
@@ -298,7 +357,7 @@ router.post('/items/:id/status', safe(async (req, res) => {
 }));
 
 router.post('/items/:id/delete', safe(async (req, res) => {
-  const back = itemsUrl(req.body.back_category);
+  const back = itemsUrl(req.body.back_category, req.body.back_hub);
   if (!validId(req.params.id)) return go(req, res, back, 'error', 'Invalid item.');
 
   const active = await Rental.countDocuments({ item: req.params.id, status: { $ne: 'returned' } });
@@ -545,5 +604,8 @@ router.get('/history', safe(async (req, res) => {
   const rentals = await Rental.find(filter).sort({ createdAt: -1 }).populate('user', 'name email');
   res.render('admin/history', { rentals, status });
 }));
+
+
+router.use(require('./admin-hubs'));
 
 module.exports = router;

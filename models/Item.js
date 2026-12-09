@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const CATEGORIES = [
+  'School Supplies',
   'Apparel',
   'Electronics',
   'Board and Card Games',
@@ -18,6 +19,7 @@ const itemSchema = new mongoose.Schema(
       enum: ['available', 'rented', 'maintenance', 'damaged'],
       default: 'available',
     },
+    hub: { type: mongoose.Schema.Types.ObjectId, ref: 'Hub', index: true },
   },
   { timestamps: true }
 );

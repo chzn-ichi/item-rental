@@ -18,7 +18,7 @@
         <table class="data-table">
             <thead>
                 <tr>
-                    <th>Item code</th><th>Item name</th><th>Category</th>
+                    <th>Item code</th><th>Item name</th><th>Category</th><th>Hub</th>
                     <th>Borrow date</th><th>Due date</th><th>Status</th><th>Action</th>
                 </tr>
             </thead>
@@ -28,13 +28,14 @@
                         <td><span translate="no"><%= r.itemCode %></span></td>
                         <td><span translate="no"><%= r.itemName %></span></td>
                         <td><%- helpers.categoryBadge(r.category) %></td>
+                        <td><% if (r.hub) { %><span class="badge badge-hub notranslate" translate="no"><%= r.hub.code %></span><% } else { %>—<% } %></td>
                         <td><%= helpers.formatDate(r.borrowDate) %></td>
                         <td><%= r.status === 'pending' ? '—' : helpers.formatDate(r.dueDate) %></td>
                         <td><%- helpers.rentalStatusBadge(r.status) %></td>
                         <td>
                             <% if (r.status === 'approved') { %>
                                 <form method="POST" action="/my-rentals/return"
-                                      data-confirm="The admin will check the item's condition. Only request a return once you're ready to hand it over."
+                                      data-confirm="Bring <%= r.itemName %> to <%= r.hub && r.hub.location ? r.hub.location : 'the hub' %><%= r.hub && r.hub.hours ? ' (' + r.hub.hours + ')' : '' %>. The officer will check its condition. Only request a return once you're ready to hand it over."
                                       data-confirm-title="Request return" data-confirm-label="Request return">
                                     <input type="hidden" name="return_rental_id" value="<%= r._id %>">
                                     <button type="submit" class="btn-warning btn-sm">Request return</button>

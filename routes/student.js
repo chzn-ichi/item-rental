@@ -11,10 +11,12 @@ const User = require('../models/User');
 const { getSettings, DEFAULTS } = require('../utils/settings');
 const { alertAdmins } = require('../utils/adminAlerts');
 
-const router = express.Router();
-router.use(['/dashboard', '/borrow', '/my-rentals', '/overdue', '/penalties', '/profile'], isStudent);
+const Hub = require('../models/Hub');
 
-router.use(['/dashboard', '/borrow', '/my-rentals', '/overdue', '/penalties', '/profile'], async (req, res, next) => {
+const router = express.Router();
+router.use(['/dashboard', '/hubs', '/borrow', '/my-rentals', '/overdue', '/penalties', '/profile'], isStudent);
+
+router.use(['/dashboard', '/hubs', '/borrow', '/my-rentals', '/overdue', '/penalties', '/profile'], async (req, res, next) => {
   try {
     res.locals.rules = await getSettings();
   } catch (err) {
@@ -71,18 +73,34 @@ async function renderBorrow(req, res, message = {}) {
   const category = req.query.category || 'all';
   const rules = await getSettings();
 
-  const filter = { status: 'available' };
+  const hubs = await Hub.find({ active: true }).sort({ name: 1 });
+  const code = String(req.query.hub || '').toUpperCase();
+  const chosen = hubs.find((h) => h.code === code) || null;
+  const visible = { $in: [...hubs.map((h) => h._id), null] };
+
+  // Only items from active hubs (items that have no hub yet are still shown)
+  const filter = { status: 'available', hub: visible };
+  if (chosen) filter.hub = chosen._id;
   if (category !== 'all' && Item.CATEGORIES.includes(category)) filter.category = category;
 
-  const [items, categories, inProgress, penalty] = await Promise.all([
-    Item.find(filter).sort({ category: 1, itemCode: 1 }),
+  const [items, categories, inProgress, penalty, countRows, allCount] = await Promise.all([
+    Item.find(filter).sort({ category: 1, itemCode: 1 }).populate('hub', 'code name location hours'),
     Item.distinct('category'),
     Rental.countDocuments({ user: userId, status: { $in: IN_PROGRESS } }),
     getOutstandingPenalty(userId),
+    Item.aggregate([
+      { $match: { status: 'available', hub: { $in: hubs.map((h) => h._id) } } },
+      { $group: { _id: '$hub', n: { $sum: 1 } } },
+    ]),
+    Item.countDocuments({ status: 'available', hub: visible }),
   ]);
 
+  const hubCounts = {};
+  countRows.forEach((r) => { hubCounts[String(r._id)] = r.n; });
+
   res.render('student/borrow', {
-    items, categories: categories.sort(), category, inProgress,
+    items, categories: categories.sort(), category, hubs, hubCounts, allCount,
+    chosenHub: chosen, hubFilter: chosen ? chosen.code : 'all', inProgress,
     penalty: rules.blockOnPenalty ? penalty : { total: 0, count: 0 },
     maxRentals: rules.maxRentals,
     success: message.success || '',
@@ -100,31 +118,41 @@ router.get('/borrow', async (req, res) => {
 });
 
 router.post('/borrow', async (req, res) => {
+  const backHub = String(req.body.back_hub || '').toUpperCase();
+  const fromHub = /^[A-Z0-9]{2,8}$/.test(backHub) ? backHub : null;
+
+  // Answer on the page the student came from: a hub's page, or Borrow
+  const reply = (message) => {
+    if (!fromHub) return renderBorrow(req, res, message);
+    req.session.studentFlash = message;
+    return req.session.save(() => res.redirect('/hubs/' + fromHub));
+  };
+
   try {
     const userId = req.session.userId;
     const itemId = req.body.item_id;
     const rules = await getSettings();
 
-    if (!mongoose.isValidObjectId(itemId)) {
-      return renderBorrow(req, res, { error: 'Invalid item.' });
-    }
+    if (!mongoose.isValidObjectId(itemId)) return reply({ error: 'Invalid item.' });
 
     // Rule 1: an unpaid penalty blocks borrowing (if the admin left this rule on)
     if (rules.blockOnPenalty) {
       const penalty = await getOutstandingPenalty(userId);
       if (penalty.count > 0) {
-        return renderBorrow(req, res, {
-          error: 'You have an unpaid penalty. Please settle it with the rental officer first.',
-        });
+        return reply({ error: 'You have an unpaid penalty. Please settle it with the rental officer first.' });
       }
     }
 
     // Rule 2: a limit on rentals in progress (pending + approved + pending return)
     const inProgress = await Rental.countDocuments({ user: userId, status: { $in: IN_PROGRESS } });
     if (inProgress >= rules.maxRentals) {
-      return renderBorrow(req, res, {
-        error: `You already have ${inProgress} rental(s) in progress. Maximum is ${rules.maxRentals}.`,
-      });
+      return reply({ error: `You already have ${inProgress} rental(s) in progress. Maximum is ${rules.maxRentals}.` });
+    }
+
+    // The item's hub must be active (items with no hub are still allowed)
+    const target = await Item.findById(itemId).populate('hub', 'code name location active');
+    if (!target || (target.hub && !target.hub.active)) {
+      return reply({ error: 'Item is no longer available.' });
     }
 
     // Atomic claim: only succeeds if the item is STILL available
@@ -133,9 +161,7 @@ router.post('/borrow', async (req, res) => {
       { status: 'rented' },
       { new: true }
     );
-    if (!item) {
-      return renderBorrow(req, res, { error: 'Item is no longer available.' });
-    }
+    if (!item) return reply({ error: 'Item is no longer available.' });
 
     try {
       await Rental.create({
@@ -144,6 +170,8 @@ router.post('/borrow', async (req, res) => {
         itemCode: item.itemCode,
         itemName: item.itemName,
         category: item.category,
+        hub: target.hub ? target.hub._id : undefined,
+        hubCode: target.hub ? target.hub.code : undefined,
       });
     } catch (err) {
       await Item.updateOne({ _id: item._id }, { status: 'available' });
@@ -167,18 +195,26 @@ router.post('/borrow', async (req, res) => {
     alertAdmins({
       heading: 'New borrow request',
       message: `${req.session.userName} asked to borrow an item.`,
-      details: [['Student', req.session.userName], ['Item', `${item.itemName} (${item.itemCode})`]],
+      details: [
+        ['Student', req.session.userName],
+        ['Item', `${item.itemName} (${item.itemCode})`],
+        ['Hub', target.hub ? target.hub.name : 'No hub'],
+      ],
       path: '/admin/rentals',
     });
 
-    await renderBorrow(req, res, {
-      success: 'Borrow request submitted. Wait for admin approval.',
+    await reply({
+      success: target.hub && target.hub.location
+        ? `Borrow request submitted. Once it is approved, pick it up at ${target.hub.location}.`
+        : 'Borrow request submitted. Wait for admin approval.',
     });
   } catch (err) {
     console.error(err);
-    renderBorrow(req, res, { error: 'Failed to submit request.' }).catch(() =>
-      res.status(500).send('Something went wrong.')
-    );
+    try {
+      await reply({ error: 'Failed to submit request.' });
+    } catch (e) {
+      if (!res.headersSent) res.status(500).send('Something went wrong.');
+    }
   }
 });
 
@@ -192,7 +228,7 @@ async function renderMyRentals(req, res, message = {}) {
   if (tab === 'pending') filter.status = 'pending';
   if (tab === 'returning') filter.status = 'pending_return';
 
-  const rentals = await Rental.find(filter).sort({ createdAt: -1 });
+    const rentals = await Rental.find(filter).sort({ createdAt: -1 }).populate('hub', 'code name location hours');
   const titles = {
     all: 'My Rentals', active: 'Active Rentals',
     pending: 'Pending Requests', returning: 'Pending Returns',
@@ -447,5 +483,79 @@ router.get('/stats/me', isStudent, async (req, res) => {
     res.status(500).json({ error: 'Something went wrong.' });
   }
 });
+
+
+// ---------- Hubs directory ----------
+router.get('/hubs', async (req, res) => {
+  try {
+    const hubs = await Hub.find({ active: true }).sort({ name: 1 });
+    const rows = await Item.aggregate([
+      { $match: { hub: { $in: hubs.map((h) => h._id) } } },
+      {
+        $group: {
+          _id: { hub: '$hub', name: '$itemName' },
+          total: { $sum: 1 },
+          available: { $sum: { $cond: [{ $eq: ['$status', 'available'] }, 1, 0] } },
+        },
+      },
+      { $sort: { total: -1, '_id.name': 1 } },
+    ]);
+
+    // What each hub has, taken from its items (the ones with the most units first)
+    const info = {};
+    rows.forEach((r) => {
+      const key = String(r._id.hub);
+      info[key] = info[key] || { names: [], available: 0 };
+      info[key].names.push(r._id.name);
+      info[key].available += r.available;
+    });
+
+    res.render('student/hubs', { hubs, info });
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('Something went wrong.');
+  }
+});
+
+
+
+// ---------- One hub's inventory (its own page) ----------
+router.get('/hubs/:code', async (req, res) => {
+  try {
+    const hub = await Hub.findOne({ code: String(req.params.code).toUpperCase(), active: true });
+    if (!hub) return res.redirect('/hubs');
+
+    const userId = req.session.userId;
+    const rules = res.locals.rules || DEFAULTS;
+    const category = Item.CATEGORIES.includes(req.query.category) ? req.query.category : 'all';
+    const filter = { hub: hub._id, status: 'available' };
+    if (category !== 'all') filter.category = category;
+
+    const [items, categories, total, availableTotal, inProgress, penalty] = await Promise.all([
+      Item.find(filter).sort({ category: 1, itemCode: 1 }),
+      Item.distinct('category', { hub: hub._id }),
+      Item.countDocuments({ hub: hub._id }),
+      Item.countDocuments({ hub: hub._id, status: 'available' }),
+      Rental.countDocuments({ user: userId, status: { $in: IN_PROGRESS } }),
+      getOutstandingPenalty(userId),
+    ]);
+
+    // A message left by the borrow request, shown once
+    const flash = req.session.studentFlash || {};
+    delete req.session.studentFlash;
+
+    res.render('student/hub-inventory', {
+      hub, items, category, categories: categories.sort(), total, availableTotal, inProgress,
+      penalty: rules.blockOnPenalty ? penalty : { total: 0, count: 0 },
+      maxRentals: rules.maxRentals,
+      success: flash.success || '',
+      error: flash.error || '',
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('Something went wrong.');
+  }
+});
+
 
 module.exports = router;

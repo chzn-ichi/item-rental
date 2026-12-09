@@ -1,5 +1,6 @@
 {
   "nav": {
+    "hubs": "Hubs",
     "dashboard": "Dashboard", "borrow": "Borrow", "myRentals": "My rentals", "overdue": "Overdue",
     "penalties": "Penalties", "items": "Items", "rentals": "Rentals", "returns": "Returns",
     "history": "History", "settings": "Settings", "profile": "My profile",

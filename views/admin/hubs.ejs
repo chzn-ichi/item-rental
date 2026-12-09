@@ -1,0 +1,77 @@
+<%- include('../partials/admin-top', { title: 'Hubs', activePage: 'hubs' }) %>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Hubs</h1>
+        <p class="page-sub">The campus units that lend items. Each hub has its own items and pickup details.</p>
+    </div>
+</div>
+
+<% if (noHub.total > 0) { %>
+    <div class="alert alert-warning" role="status">
+        <%= noHub.total %> item<%= noHub.total === 1 ? ' has' : 's have' %> no hub yet. Run <strong>node migrate-hubs.js</strong> to assign them.
+    </div>
+<% } %>
+
+<div class="table-container">
+    <h3>Add a hub</h3>
+    <form method="POST" action="/admin/hubs/add" class="card-body"
+          data-confirm="Check that the details are correct before adding."
+          data-confirm-title="Add hub" data-confirm-label="Add hub"
+          data-confirm-fields="code:Code|name:Name|location:Pickup location|hours:Pickup hours">
+        <div class="form-row">
+            <div><label>Code</label><input type="text" name="code" required maxlength="8" placeholder="SITE" class="field"></div>
+            <div><label>Name</label><input type="text" name="name" required maxlength="60" placeholder="SITE Organization" class="field"></div>
+            <div><label>Pickup location</label><input type="text" name="location" maxlength="100" placeholder="SITE office" class="field"></div>
+            <div><label>Pickup hours</label><input type="text" name="hours" maxlength="100" placeholder="Mon to Fri, 9 AM to 4 PM" class="field"></div>
+            <div><label>Contact</label><input type="text" name="contact" maxlength="100" placeholder="Email or number" class="field"></div>
+            <div><button type="submit" class="btn btn-primary btn-block">Add hub</button></div>
+        </div>
+        <p class="form-hint">The code is short and can't be changed later (for example SITE, CS3, CSM). Deactivate a hub instead of deleting it, so its history stays.</p>
+    </form>
+</div>
+
+<div class="table-container">
+    <h3>All hubs <span class="count">(<%= hubs.length %>)</span></h3>
+    <% if (hubs.length > 0) { %>
+        <table>
+            <thead>
+                <tr><th>Code</th><th>Name</th><th>Lends (from its items)</th><th>Location</th><th>Hours</th><th>Contact</th><th>Items</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                <% hubs.forEach(h => { %>
+                    <% const s = stats[String(h._id)] || { total: 0, available: 0 }; %>
+                    <tr>
+                        <td>
+                            <form id="edit-<%= h._id %>" method="POST" action="/admin/hubs/<%= h._id %>/edit"></form>
+                            <strong><%= h.code %></strong>
+                        </td>
+                        <td><input form="edit-<%= h._id %>" type="text" name="name" value="<%= h.name %>" class="edit-input wide" required maxlength="60"></td>
+                        <td><small><%= (lends[String(h._id)] || []).slice(0, 6).join(', ') || 'No items yet' %><% if ((lends[String(h._id)] || []).length > 6) { %> and <%= lends[String(h._id)].length - 6 %> more<% } %></small></td>
+                        <td><input form="edit-<%= h._id %>" type="text" name="location" value="<%= h.location %>" class="edit-input wide" maxlength="100"></td>
+                        <td><input form="edit-<%= h._id %>" type="text" name="hours" value="<%= h.hours %>" class="edit-input wide" maxlength="100"></td>
+                        <td><input form="edit-<%= h._id %>" type="text" name="contact" value="<%= h.contact %>" class="edit-input wide" maxlength="100"></td>
+                        <td><%= s.available %> of <%= s.total %> available</td>
+                        <td><span class="badge <%= h.active ? 'badge-available' : 'badge-returned' %>"><%= h.active ? 'Active' : 'Inactive' %></span></td>
+                        <td>
+                            <div class="row-actions">
+                                <button form="edit-<%= h._id %>" type="submit" class="btn btn-sm btn-primary">Save</button>
+                                <form method="POST" action="/admin/hubs/<%= h._id %>/toggle"
+                                      data-confirm="<%= h.active ? 'Its items will be hidden from students once hubs go live on the Borrow page. History is kept.' : 'The hub and its items will be visible to students again.' %>"
+                                      data-confirm-title="<%= h.active ? 'Deactivate' : 'Activate' %> <%= h.name %>"
+                                      data-confirm-label="<%= h.active ? 'Deactivate' : 'Activate' %>"
+                                      <%- h.active ? 'data-confirm-type="danger"' : '' %>>
+                                    <button type="submit" class="btn btn-sm <%= h.active ? 'btn-danger-outline' : '' %>"><%= h.active ? 'Deactivate' : 'Activate' %></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                <% }) %>
+            </tbody>
+        </table>
+    <% } else { %>
+        <div class="empty-state"><p>No hubs yet. Run <strong>node migrate-hubs.js</strong> for starter hubs, or add one above.</p></div>
+    <% } %>
+</div>
+
+<%- include('../partials/admin-bottom') %>
