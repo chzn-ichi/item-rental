@@ -155,8 +155,12 @@ When `ENABLE_TEST_AS=true` and `NODE_ENV` is not `production`, a **Test as** but
 
 ## Team
 
-_Add your names and roles here._
+-Abragan, Tristan Lloyd B.
+-Awiten, Chosen Grace S.
+-Casocot, James David A.
+-Gequinto, Mc Khenneth Jhames T.
+-Santiago, Fortunato Martin H.
 
-## License
+## Note
 
-_Add a license here, or note that the project is for academic use._
+This project is for academic-use only.
