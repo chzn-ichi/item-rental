@@ -1,3 +1,5 @@
+<!-- views/penalties.ejs -->
+
 <%- include('../partials/admin-top', { title: 'Penalties', activePage: 'penalties' }) %>
 
 <div class="page-head">
@@ -45,7 +47,7 @@
                         <td><%= helpers.formatDate(r.returnDate) %></td>
                         <td><%- helpers.penaltyBadge(p) %></td>
                         <td>
-                            <% if (open) { %>
+                            <% if (open && officerView) { %>
                                 <div class="row-actions">
                                     <form method="POST" action="/admin/penalties/<%= r._id %>/paid"
                                           data-confirm="Confirm that the student has paid this penalty. They will be able to borrow again."
@@ -60,6 +62,8 @@
                                         <button type="submit" class="btn btn-sm">Waive</button>
                                     </form>
                                 </div>
+                            <% } else if (open) { %>
+                                <small class="muted">View only</small>
                             <% } else { %>
                                 <small><%= p.waived ? 'Waived' : 'Paid' %> on <%= helpers.formatDate(p.paidAt) %><% if (p.paidBy) { %> by <%= p.paidBy.name %><% } %></small>
                             <% } %>

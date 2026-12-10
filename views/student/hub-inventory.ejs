@@ -35,7 +35,7 @@
 
 <% if (blocked) { %>
     <div class="alert alert-error" role="alert">
-        You have an unpaid penalty of <%= helpers.formatMoney(penalty.total) %>. Settle it with the rental officer to borrow again.
+        You have an unpaid penalty of <%= helpers.formatMoney(penalty.total) %> at <span class="notranslate" translate="no"><%= hub.name %></span>. Settle it with this hub's officer to borrow from it again. Other hubs are still open.
     </div>
 <% } else if (atLimit) { %>
     <div class="alert alert-warning" role="alert">

@@ -1,3 +1,5 @@
+// models/Item.js
+
 const mongoose = require('mongoose');
 
 const CATEGORIES = [

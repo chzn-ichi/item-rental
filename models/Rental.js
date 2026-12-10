@@ -1,3 +1,4 @@
+// models/Rental.js
 const mongoose = require('mongoose');
 
 const RENTAL_DAYS = 7;

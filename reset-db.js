@@ -1,3 +1,4 @@
+// reset-db.js
 require('dotenv').config();
 if (process.env.DNS_SERVERS) require('dns').setServers(process.env.DNS_SERVERS.split(',').map((s) => s.trim()));
 const mongoose = require('mongoose');
@@ -16,19 +17,21 @@ const keep = keepArg ? keepArg.slice(7).split(',').map((e) => e.trim().toLowerCa
   const rentals = db.collection('rentals');
 
   try {
-    const removeUsers = { role: { $ne: 'admin' }, email: { $nin: keep } };
-    const [students, itemCount, rentalCount, admins] = await Promise.all([
+    // Only demo students go. Admins, officers and real students are never matched.
+    const removeUsers = { demo: true, role: 'student', email: { $nin: keep } };
+    const [demoCount, itemCount, rentalCount, kept] = await Promise.all([
       users.countDocuments(removeUsers),
       items.countDocuments(),
       rentals.countDocuments(),
-      users.countDocuments({ role: 'admin' }),
+      users.find({ $nor: [removeUsers] }, { projection: { name: 1, role: 1 } }).toArray(),
     ]);
 
     console.log('This will delete:');
-    console.log(`  ${students} student accounts`);
+    console.log(`  ${demoCount} demo student accounts`);
     console.log(`  ${itemCount} items`);
     console.log(`  ${rentalCount} rentals, including the penalties inside them`);
-    console.log(`Kept: ${admins} admin account(s)${keep.length ? ', ' + keep.join(', ') : ''}, and the loan rules in Settings.`);
+    console.log(`\nKept (${kept.length} accounts), plus hubs and Settings:`);
+    kept.forEach((u) => console.log(`  - ${u.name} (${u.role})`));
 
     if (!yes) return console.log('\nNothing deleted. Run it again with --yes to wipe and refill.');
 

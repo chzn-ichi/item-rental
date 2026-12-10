@@ -13,7 +13,7 @@
   "auth": {
     "login": "Login", "register": "Register", "welcomeBack": "Welcome back",
     "loginSubtitle": "Login to manage your item rentals", "forgot": "Forgot password?",
-    "adminQ": "Are you staff?", "Staff login": "Admin login", "createAccount": "Create account",
+    "adminQ": "Are you staff?", "adminLogin": "Staff login", "createAccount": "Create account",
     "registerSubtitle": "Join us to start borrowing items", "registerNow": "Register now",
     "haveAccount": "Already have an account?", "loginHere": "Login here",
     "passwordPlaceholder": "Enter your password", "minPlaceholder": "Minimum 6 characters",

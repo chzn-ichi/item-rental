@@ -66,9 +66,11 @@
                 <button type="submit" class="btn btn-primary btn-sm" style="margin-top: 16px;">Save rules</button>
             </form>
         </div>
+    <% } %>
 
+    <% if (isStaffPage) { %>
         <div class="table-container">
-            <h3>Admin alerts</h3>
+            <h3>Request alerts</h3>
             <form method="POST" action="/settings/admin-alerts" class="card-body">
                 <div class="switch-row">
                     <div>

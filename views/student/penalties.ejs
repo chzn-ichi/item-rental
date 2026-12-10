@@ -3,38 +3,36 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">My penalties</h1>
-        <p class="page-sub">Penalties are paid in person to the rental officer.</p>
+        <p class="page-sub">Penalties are paid in person to the officer of the hub that issued them.</p>
     </div>
 </div>
 
-<% if (penalty.count > 0) { %>
-    <div class="summary-card owing">
-        <div>
-            <div class="summary-label">Unpaid balance</div>
-            <div class="summary-value"><%= helpers.formatMoney(penalty.total) %></div>
-        </div>
-        <p class="summary-note">Pay the rental officer in person, and they will mark it as paid. <% if (rules.blockOnPenalty) { %>Borrowing is paused until then.<% } %></p>
+<div class="summary-card <%= penalty.count > 0 ? 'owing' : '' %>">
+    <div>
+        <div class="summary-label">Unpaid balance</div>
+        <div class="summary-value"><%= helpers.formatMoney(penalty.total) %></div>
     </div>
-<% } else { %>
-    <div class="summary-card">
-        <div>
-            <div class="summary-label">Unpaid balance</div>
-            <div class="summary-value">₱0.00</div>
-        </div>
+    <% if (owedList.length > 0) { %>
+        <p class="summary-note">
+            <% owedList.forEach((o, i) => { %><strong class="notranslate" translate="no"><%= o.name %></strong>: <%= helpers.formatMoney(o.total) %><%= i < owedList.length - 1 ? ' · ' : '' %><% }) %><br>
+            <% if (rules.blockOnPenalty) { %>You can't borrow from the hubs where you owe a penalty. Other hubs stay open.<% } %>
+        </p>
+    <% } else { %>
         <span class="pill-calm">All settled</span>
-    </div>
-<% } %>
+    <% } %>
+</div>
 
 <div class="table-container">
     <% if (rentals.length > 0) { %>
         <table class="data-table">
             <thead>
-                <tr><th>Item</th><th>Reason</th><th>Amount</th><th>Date returned</th><th>Status</th></tr>
+                <tr><th>Item</th><th>Hub</th><th>Reason</th><th>Amount</th><th>Date returned</th><th>Status</th></tr>
             </thead>
             <tbody>
                 <% rentals.forEach(r => { %>
                     <tr>
-                        <td><span translate="no"><%= r.itemName %></span> <small>(<span translate="no"><%= r.itemCode %></span>)</small></td>
+                        <td><span class="notranslate" translate="no"><%= r.itemName %></span> <small>(<span class="notranslate" translate="no"><%= r.itemCode %></span>)</small></td>
+                        <td><% if (r.hub) { %><span class="badge badge-hub notranslate" translate="no"><%= r.hub.code %></span><% } else { %>—<% } %></td>
                         <td><%= r.penalty.reason %></td>
                         <td><strong><%= helpers.formatMoney(r.penalty.amount) %></strong></td>
                         <td><%= helpers.formatDate(r.returnDate) %></td>
@@ -44,7 +42,7 @@
             </tbody>
         </table>
     <% } else { %>
-        <div class="empty-state"><i class="ti ti-inbox" aria-hidden="true"></i><p>No penalties on record.</p></div>
+        <div class="empty-state"><p>No penalties on record.</p></div>
     <% } %>
 </div>
 

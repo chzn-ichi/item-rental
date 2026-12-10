@@ -1,7 +1,7 @@
 <%- include('../partials/student-top', { title: 'Borrow', activePage: 'borrow' }) %>
 
 <%
-  const blocked = penalty.count > 0;
+  const owedAt = (item) => owed[item.hub ? String(item.hub._id) : 'none'] || null;
   const atLimit = inProgress >= maxRentals;
   const link = (c, h) => {
     const p = [];
@@ -21,11 +21,14 @@
 
 <%- include('../partials/messages', { success: success, error: error }) %>
 
-<% if (blocked) { %>
+<% if (owedList.length > 0) { %>
     <div class="alert alert-error" role="alert">
-        You have an unpaid penalty of <%= helpers.formatMoney(penalty.total) %>. Settle it with the rental officer to borrow again.
+        You have unpaid penalties:
+        <% owedList.forEach((o, i) => { %><strong class="notranslate" translate="no"><%= o.name %></strong> <%= helpers.formatMoney(o.total) %><%= i < owedList.length - 1 ? ', ' : '' %><% }) %>.
+        You can't borrow from a hub where you owe a penalty, but the other hubs stay open. Pay the officer in person.
     </div>
-<% } else if (atLimit) { %>
+<% } %>
+<% if (atLimit) { %>
     <div class="alert alert-warning" role="alert">
         You already have <%= inProgress %> rental(s) in progress. The maximum is <%= maxRentals %>.
     </div>
@@ -89,8 +92,8 @@
                     <%- helpers.categoryBadge(item.category) %>
                     <% if (item.hub) { %><span class="badge badge-hub notranslate" translate="no"><%= item.hub.code %></span><% } %>
                 </div>
-                <% if (blocked) { %>
-                    <button class="btn btn-disabled btn-sm" disabled>Unpaid penalty</button>
+                <% if (owedAt(item)) { %>
+                    <button class="btn btn-disabled btn-sm" disabled>Unpaid penalty here</button>
                 <% } else if (atLimit) { %>
                     <button class="btn btn-disabled btn-sm" disabled>Limit reached</button>
                 <% } else { %>

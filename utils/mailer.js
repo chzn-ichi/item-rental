@@ -1,3 +1,5 @@
+// utils/mailer.js
+
 const fs = require('fs');
 const path = require('path');
 const nodemailer = require('nodemailer');
@@ -197,7 +199,7 @@ function buildEmail({
     <title>${escapeHtml(heading)}</title>
 </head>
 <body style="margin: 0; padding: 0; background: ${THEME.pageBg}; font-family: ${THEME.font};">
-    <div style="display: none; max-height: 0; overflow: hidden; opacity: 0; color: transparent;">${escapeHtml(preheader || heading)}</div>
+    <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;overflow:hidden;mso-hide:all;color:#f3f4f6;">${escapeHtml(preheader || heading)}</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background: ${THEME.pageBg};">
         <tr>
             <td align="center" style="padding: 28px 12px;">
@@ -512,17 +514,18 @@ function sendAdminAlertEmail({ to, name, heading, message, details = [], path = 
 function sendOfficerInviteEmail({ to, name, hubName }) {
     const { text, html } = buildEmail({
         name,
-        heading: `You are now an officer of ${hubName}`,
+        heading: `Your ${appName()} officer account`,
         badge: 'Staff account',
         tone: 'info',
-        preheader: `Set your password and sign in to manage ${hubName}.`,
+        preheader: `You were added as an officer of ${hubName}.`,
         paragraphs: [
-            `An admin added you as an officer of ${hubName} on ${appName()}. You can approve requests, process returns, and manage the items of your hub.`,
-            'To sign in, open the staff login and choose Forgot password. A 6-digit code will be sent to this email so you can set your own password.'
+            `An administrator added you as an officer of ${hubName} on ${appName()}. Officers handle borrow requests, returns, and the items of their hub.`,
+            'When you are ready, open the staff login and choose "Forgot password". A 6-digit code will be sent to this address so you can set your own password.'
         ],
-        button: linkButton('Open staff login', '/admin/login')
+        button: linkButton('Open staff login', '/admin/login'),
+        note: 'Was this sent to the wrong address? You can ignore it.'
     });
-    return trySend({ to, subject: `You are now an officer of ${hubName}`, text, html });
+    return trySend({ to, subject: `Your ${appName()} officer account (${hubName})`, text, html });
 }
 
 

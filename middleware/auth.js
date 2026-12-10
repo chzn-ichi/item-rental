@@ -1,3 +1,5 @@
+// middleware/auth.js
+
 // Must be logged in
 function isLoggedIn(req, res, next) {
   if (req.session.userId) return next();

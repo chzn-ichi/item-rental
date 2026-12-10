@@ -1,3 +1,5 @@
+// routes/admin.js
+
 const express = require('express');
 const mongoose = require('mongoose');
 const Item = require('../models/Item');
@@ -80,6 +82,18 @@ const listScope = (req) => {
 
 // For actions on one record: an officer can only touch their own hub's records, an admin any
 const actScope = (req) => (isOfficer(req) ? { hub: viewHubId(req) } : {});
+
+// Hands-on work belongs to the hub officers; admins only watch
+const OFFICER_ACTIONS =
+  /^\/(rentals\/[^/]+\/(approve|extend|reject)|returns\/process|penalties\/[^/]+\/(paid|waive)|items\/add|items\/[^/]+\/(edit|status|delete))$/;
+
+router.use((req, res, next) => {
+  if (req.method === 'POST' && OFFICER_ACTIONS.test(req.path) && !isOfficer(req)) {
+    return go(req, res, '/admin/' + req.path.split('/')[1], 'error',
+      'Only hub officers can do this. Admins have view-only access here.');
+  }
+  next();
+});
 
 // Page context for every admin page (the hub switch at the top uses it)
 router.use(async (req, res, next) => {
@@ -402,16 +416,6 @@ router.post('/items/:id/edit', safe(async (req, res) => {
 }));
 
 
-// Admins only: move every item shown on the Items page to one hub
-router.post('/items/move-hub', adminOnly, safe(async (req, res) => {
-  const back = itemsUrl(req.body.back_category, req.body.back_hub);
-  const hub = mongoose.isValidObjectId(req.body.hub) ? await Hub.findOne({ _id: req.body.hub, active: true }) : null;
-  if (!hub) return go(req, res, back, 'error', 'Choose an active hub.');
-
-  const { filter } = await buildItemFilter(req.body.back_category, req.body.back_hub);
-  const result = await Item.updateMany({ ...filter, status: { $ne: 'rented' } }, { hub: hub._id });
-  go(req, res, back, 'success', `${result.modifiedCount} item(s) moved to ${hub.name}. Items out on rental were left where they are.`);
-}));
 
 
 router.post('/items/:id/status', safe(async (req, res) => {

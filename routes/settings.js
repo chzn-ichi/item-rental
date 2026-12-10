@@ -1,6 +1,6 @@
 const express = require('express');
 const User = require('../models/User');
-const { isLoggedIn, isAdmin } = require('../middleware/auth');
+const { isLoggedIn, isStaff, isAdmin } = require('../middleware/auth');
 const { getSettings, saveSettings } = require('../utils/settings');
 const { LANGS } = require('../middleware/i18n');
 
@@ -26,6 +26,7 @@ router.get('/settings', async (req, res) => {
     res.render('settings', {
       isStudent: user.role === 'student',
       isAdminPage: user.role === 'admin',
+      isStaffPage: user.role !== 'student',
       notifyEmail: user.notifyEmail !== false,
       adminAlerts: user.adminAlerts === true,
       loanRules: user.role === 'admin' ? await getSettings() : null,
@@ -49,11 +50,11 @@ router.post('/settings/notifications', async (req, res) => {
   }
 });
 
-router.post('/settings/admin-alerts', isAdmin, async (req, res) => {
+router.post('/settings/admin-alerts', isStaff, async (req, res) => {
   try {
     const on = req.body.admin_alerts === 'on';
-    await User.updateOne({ _id: req.session.userId, role: 'admin' }, { adminAlerts: on });
-    back(req, res, 'success', on ? 'Admin alerts are on.' : 'Admin alerts are off.');
+    await User.updateOne({ _id: req.session.userId, role: { $in: ['admin', 'officer'] } }, { adminAlerts: on });
+    back(req, res, 'success', on ? 'Request alerts are on.' : 'Request alerts are off.');
   } catch (err) {
     console.error(err);
     res.status(500).send('Something went wrong.');

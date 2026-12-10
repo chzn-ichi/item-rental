@@ -1,3 +1,5 @@
+// seed-demo.js
+
 require('dotenv').config();
 if (process.env.DNS_SERVERS) require('dns').setServers(process.env.DNS_SERVERS.split(',').map((s) => s.trim()));
 const mongoose = require('mongoose');
@@ -50,14 +52,26 @@ const STUDENTS = [
   const users = db.collection('users');
   const items = db.collection('items');
   const rentals = db.collection('rentals');
+  const hubs = db.collection('hubs');
 
   try {
     if ((await users.countDocuments({ demo: true })) > 0) {
       return console.log('Demo data already exists. Run "node unseed-demo.js" first, then try again.');
     }
 
-    const admin = await users.findOne({ role: 'admin' });
-    const adminId = admin ? admin._id : null;
+    // ---------- Hubs and staff ----------
+    const hubList = await hubs.find({ active: true }).sort({ name: 1 }).toArray();
+    if (!hubList.length) return console.log('No active hubs found. Create a hub in Admin > Hubs first, then run this again.');
+    const hubIds = hubList.map((h) => h._id);
+    const hubById = Object.fromEntries(hubList.map((h) => [String(h._id), h]));
+    const hubCodeById = Object.fromEntries(hubList.map((h) => [String(h._id), h.code]));
+
+    const officer = await users.findOne({ role: 'officer' });
+    // The hub the live scenarios (pending, overdue, returns) are placed in: the officer's hub if there is one
+    const focus = (officer && officer.hub && hubIds.find((id) => String(id) === String(officer.hub))) || hubIds[0];
+    const staff = officer || (await users.findOne({ role: 'admin' }));
+    const adminId = staff ? staff._id : null; // recorded as "paid by" on settled penalties
+    let rr = 0;
 
     // ---------- Students ----------
     const passwordHash = await bcrypt.hash('demo1234', 10);
@@ -92,6 +106,8 @@ const STUDENTS = [
         const added = daysAgo(rand(60, 75));
         const unit = {
           _id: oid(), itemCode: nextCode(PREFIX[category]), itemName, category, status: 'available',
+          // the first copy of every item goes to the focus hub, the rest are spread across all hubs
+          hub: n === 0 ? focus : hubIds[rr++ % hubIds.length],
           createdAt: added, updatedAt: added, demo: true, __v: 0,
         };
         units.push(unit);
@@ -100,8 +116,10 @@ const STUDENTS = [
     });
 
     const free = [...units].sort(() => Math.random() - 0.5);
+    // Prefer a unit from the focus hub, so the officer sees the live scenarios
     const take = (name) => {
-      let i = free.findIndex((u) => u.itemName === name);
+      let i = free.findIndex((u) => u.itemName === name && String(u.hub) === String(focus));
+      if (i === -1) i = free.findIndex((u) => u.itemName === name);
       if (i === -1) i = 0;
       return free.splice(i, 1)[0];
     };
@@ -130,6 +148,7 @@ const STUDENTS = [
       const doc = {
         _id: oid(), user: student._id, item: unit._id,
         itemCode: unit.itemCode, itemName: unit.itemName, category: unit.category,
+        hub: unit.hub, hubCode: hubCodeById[String(unit.hub)], // a rental keeps the hub of its item
         status, borrowDate: borrow, dueDate: dueFrom(borrow, 7),
         createdAt: borrow, updatedAt: borrow,
         dueSoonNotified: true, overdueNotified: true, // so no reminder emails are ever triggered
@@ -170,7 +189,7 @@ const STUDENTS = [
       rental({ student: s, unit, status: 'approved', borrowAgo: ago });
     });
 
-    // Waiting for the admin to check the return
+    // Waiting for the officer to check the return
     [[juan, 'Electric Fan', 6, 3], [paolo, 'Monopoly', 7, 20]].forEach(([s, name, ago, hours]) => {
       const unit = take(name); setStatus(unit, 'rented');
       rental({ student: s, unit, status: 'pending_return', borrowAgo: ago, requestedHoursAgo: hours });
@@ -213,9 +232,11 @@ const STUDENTS = [
     await rentals.insertMany(docs);
 
     const count = (status) => docs.filter((d) => d.status === status).length;
+    const focusHub = hubById[String(focus)];
     console.log('Demo data added:');
-    console.log(`  ${students.length} students, ${units.length} items, ${docs.length} rentals`);
+    console.log(`  ${students.length} students, ${units.length} items, ${docs.length} rentals across ${hubList.length} hub(s)`);
     console.log(`  Right now: ${count('pending')} pending, ${count('approved')} approved (2 overdue), ${count('pending_return')} waiting for return`);
+    console.log(`  The live scenarios are in the hub "${focusHub.name}" (${focusHub.code})${officer ? ', where the officer works' : ''}.`);
     console.log('  One student (Kimberly Lim) has an unpaid penalty of ₱150.00, and 2 items are under maintenance.');
     console.log('');
     console.log('Log in as a student with any of these (the password is demo1234):');

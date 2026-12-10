@@ -1,9 +1,11 @@
+<!-- views/rentals.ejs -->
+
 <%- include('../partials/admin-top', { title: 'Manage Rentals', activePage: 'rentals' }) %>
 
 <div class="page-head">
     <div>
         <h1 class="page-title">Manage rentals</h1>
-        <p class="page-sub">Set a due date when you approve, and change it later if needed.</p>
+        <%= officerView ? 'Set a due date when you approve, and change it later if needed.' : 'Read-only view. Hub officers approve and extend rentals.' %>
     </div>
 </div>
 
@@ -24,18 +26,22 @@
                         <td><%- helpers.categoryBadge(r.category) %></td>
                         <td><%= helpers.formatDate(r.createdAt) %></td>
                         <td>
-                            <div class="row-actions">
-                                <form method="POST" action="/admin/rentals/<%= r._id %>/approve" class="inline-form">
-                                    <span class="date-label">Due</span>
-                                    <input type="date" name="due_date" min="<%= minDue %>" max="<%= maxDue %>" required aria-label="Due date">
-                                    <button type="submit" class="btn btn-sm btn-primary">Approve</button>
-                                </form>
-                                <form method="POST" action="/admin/rentals/<%= r._id %>/reject"
-                                      data-confirm="The item will be released and the student will need to request it again."
-                                      data-confirm-title="Reject request" data-confirm-label="Reject" data-confirm-type="danger">
-                                    <button type="submit" class="btn btn-sm btn-danger-outline">Reject</button>
-                                </form>
-                            </div>
+                            <% if (officerView) { %>
+                                <div class="row-actions">
+                                    <form method="POST" action="/admin/rentals/<%= r._id %>/approve" class="inline-form">
+                                        <span class="date-label">Due</span>
+                                        <input type="date" name="due_date" min="<%= minDue %>" max="<%= maxDue %>" required aria-label="Due date">
+                                        <button type="submit" class="btn btn-sm btn-primary">Approve</button>
+                                    </form>
+                                    <form method="POST" action="/admin/rentals/<%= r._id %>/reject"
+                                        data-confirm="The item will be released and the student will need to request it again."
+                                        data-confirm-title="Reject request" data-confirm-label="Reject" data-confirm-type="danger">
+                                        <button type="submit" class="btn btn-sm btn-danger-outline">Reject</button>
+                                    </form>
+                                </div>
+                            <% } else { %>
+                                <small class="muted">View only</small>
+                            <% } %>
                         </td>
                     </tr>
                 <% }) %>
@@ -73,9 +79,9 @@
                         </td>
                         <td><%- helpers.rentalStatusBadge(r.status) %></td>
                         <td>
-                            <% if (minExt > maxDue) { %>
-                                <small>Maximum reached</small>
-                            <% } else { %>
+                            <% if (!officerView) { %>
+                                <small class="muted">View only</small>
+                            <% } else if (minExt > maxDue) { %>
                                 <form method="POST" action="/admin/rentals/<%= r._id %>/extend" class="inline-form"
                                       data-confirm="Extend the deadline for <%= r.itemName %> (<%= r.itemCode %>)? The student will be notified by email."
                                       data-confirm-title="Extend deadline" data-confirm-label="Extend"
