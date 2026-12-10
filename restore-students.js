@@ -1,3 +1,5 @@
+// restore-students.js
+
 require('dotenv').config();
 if (process.env.DNS_SERVERS) require('dns').setServers(process.env.DNS_SERVERS.split(',').map((s) => s.trim()));
 const mongoose = require('mongoose');

@@ -1,3 +1,4 @@
+// models/Rental.js
 const mongoose = require('mongoose');
 
 const RENTAL_DAYS = 7;
@@ -26,6 +27,8 @@ const rentalSchema = new mongoose.Schema(
     itemCode: { type: String, required: true },
     itemName: { type: String, required: true },
     category: { type: String, required: true },
+    hub: { type: mongoose.Schema.Types.ObjectId, ref: 'Hub' },
+    hubCode: { type: String }, // copy of the hub's code, like the item copy
 
     status: {
       type: String,

@@ -1,3 +1,5 @@
+// models/User.js
+
 const mongoose = require('mongoose');
 
 const userSchema = new mongoose.Schema(
@@ -11,7 +13,8 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
     passwordHash: { type: String, required: true },
-    role: { type: String, enum: ['admin', 'student'], default: 'student' },
+    role: { type: String, enum: ['admin', 'officer', 'student'], default: 'student' },
+    hub: { type: mongoose.Schema.Types.ObjectId, ref: 'Hub' }, // officers only
 
     // Password reset (the token is stored hashed, never in plain text)
     resetPasswordToken: { type: String, default: null },

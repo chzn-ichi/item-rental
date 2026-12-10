@@ -1,3 +1,4 @@
+// routes/dev.js
 const express = require('express');
 const mongoose = require('mongoose');
 const User = require('../models/User');
@@ -22,10 +23,12 @@ router.post('/switch', async (req, res) => {
     req.session.userName = user.name;
     req.session.email = user.email;
     req.session.role = user.role;
+    req.session.hubId = user.role === 'officer' && user.hub ? String(user.hub) : null;
+    delete req.session.viewHub;
     delete req.session.verifyEmail;
     delete req.session.resetEmail;
 
-    req.session.save(() => res.redirect(user.role === 'admin' ? '/admin/dashboard' : '/dashboard'));
+    req.session.save(() => res.redirect(user.role === 'student' ? '/dashboard' : '/admin/dashboard'));
   } catch (err) {
     console.error(err);
     res.redirect('/login');

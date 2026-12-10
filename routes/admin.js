@@ -1,9 +1,12 @@
+// routes/admin.js
+
 const express = require('express');
 const mongoose = require('mongoose');
 const Item = require('../models/Item');
 const Rental = require('../models/Rental');
 const User = require('../models/User');
-const { isAdmin } = require('../middleware/auth');
+const Hub = require('../models/Hub');
+const { isStaff, isAdmin: adminOnly } = require('../middleware/auth');
 const { dateInputValue, lateInfo } = require('../utils/helpers');
 const { getSettings } = require('../utils/settings');
 const {
@@ -15,7 +18,7 @@ const {
 } = require('../utils/mailer');
 
 const router = express.Router();
-router.use(isAdmin); // every route in this file is admin-only
+router.use(isStaff); // admins and hub officers
 
 // One-time messages that survive a redirect (shown once, then cleared)
 router.use((req, res, next) => {
@@ -50,11 +53,85 @@ async function emailStudent(userId, sendFn, data) {
 }
 
 const validId = (id) => mongoose.isValidObjectId(id);
-const itemsUrl = (c) =>
-  Item.CATEGORIES.includes(c) ? `/admin/items?category=${encodeURIComponent(c)}` : '/admin/items';
+const itemsUrl = (c, h) => {
+  const p = [];
+  if (Item.CATEGORIES.includes(c)) p.push('category=' + encodeURIComponent(c));
+  if (h && String(h).toLowerCase() !== 'all' && /^[A-Za-z0-9]{2,8}$/.test(h)) p.push('hub=' + encodeURIComponent(h));
+  return '/admin/items' + (p.length ? '?' + p.join('&') : '');
+};
 const PENALTY_FILTERS = ['unpaid', 'paid', 'waived'];
 const penaltiesUrl = (s) =>
   PENALTY_FILTERS.includes(s) ? `/admin/penalties?status=${s}` : '/admin/penalties';
+
+// ---------- Hub scope ----------
+// An id that matches nothing, used when an officer has no hub
+const NOTHING = new mongoose.Types.ObjectId('000000000000000000000000');
+const toId = (id) => (mongoose.isValidObjectId(id) ? new mongoose.Types.ObjectId(String(id)) : null);
+const isOfficer = (req) => req.session.role === 'officer';
+
+// The hub that lists, counts and charts are limited to: an officer's own hub,
+// or the hub an admin chose to view. null means every hub.
+function viewHubId(req) {
+  if (isOfficer(req)) return toId(req.session.hubId) || NOTHING;
+  return toId(req.session.viewHub);
+}
+const listScope = (req) => {
+  const id = viewHubId(req);
+  return id ? { hub: id } : {};
+};
+
+// For actions on one record: an officer can only touch their own hub's records, an admin any
+const actScope = (req) => (isOfficer(req) ? { hub: viewHubId(req) } : {});
+
+// Hands-on work belongs to the hub officers; admins only watch
+const OFFICER_ACTIONS =
+  /^\/(rentals\/[^/]+\/(approve|extend|reject)|returns\/process|penalties\/[^/]+\/(paid|waive)|items\/add|items\/[^/]+\/(edit|status|delete))$/;
+
+router.use((req, res, next) => {
+  if (req.method === 'POST' && OFFICER_ACTIONS.test(req.path) && !isOfficer(req)) {
+    return go(req, res, '/admin/' + req.path.split('/')[1], 'error',
+      'Only hub officers can do this. Admins have view-only access here.');
+  }
+  next();
+});
+
+// Page context for every admin page (the hub switch at the top uses it)
+router.use(async (req, res, next) => {
+  try {
+    res.locals.currentPath = req.originalUrl;
+    if (isOfficer(req)) {
+      const hub = await Hub.findById(viewHubId(req)).select('code name active');
+      // A deactivated or missing hub signs the officer out
+      if (!hub || !hub.active) return req.session.destroy(() => res.redirect('/admin/login'));
+      res.locals.scopeHub = hub;
+      res.locals.officerView = true;
+    } else {
+      const hubs = await Hub.find().sort({ active: -1, name: 1 }).select('code name active');
+      const chosen = viewHubId(req);
+      res.locals.allHubs = hubs;
+      res.locals.scopeHub = chosen ? hubs.find((h) => String(h._id) === String(chosen)) || null : null;
+      res.locals.officerView = false;
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// The Viewing dropdown for admins
+router.post('/view-hub', adminOnly, safe(async (req, res) => {
+  const code = String(req.body.hub || '').trim().toUpperCase();
+  if (!code || code === 'ALL') {
+    delete req.session.viewHub;
+  } else {
+    const hub = await Hub.findOne({ code }).select('_id');
+    if (hub) req.session.viewHub = String(hub._id);
+    else delete req.session.viewHub;
+  }
+  const back = String(req.body.back || '');
+  const ok = /^\/admin\/[A-Za-z0-9\/_\-?=&%.]*$/.test(back) && !back.includes('//');
+  req.session.save(() => res.redirect(ok ? back : '/admin/dashboard'));
+}));
 
 // ---------- Due dates ----------
 
@@ -85,9 +162,9 @@ function penaltyQuery(status) {
   return q;
 }
 
-async function unpaidTotal() {
+async function unpaidTotal(scope = {}) {
   const r = await Rental.aggregate([
-    { $match: penaltyQuery('unpaid') },
+    { $match: { ...penaltyQuery('unpaid'), ...scope } },
     { $group: { _id: null, total: { $sum: '$penalty.amount' }, count: { $sum: 1 } } },
   ]);
   return r[0] || { total: 0, count: 0 };
@@ -96,24 +173,31 @@ async function unpaidTotal() {
 // ---------- Dashboard ----------
 router.get('/dashboard', safe(async (req, res) => {
   const now = new Date();
+  const scope = listScope(req);
+
+  // With a hub selected, "students" means the students who rented from it
+  const studentCount = scope.hub
+    ? Rental.distinct('user', scope).then((u) => u.length)
+    : User.countDocuments({ role: 'student' });
+
   const [
     totalItems, available, rented, maintenance, damaged,
     pendingApprovals, pendingReturns, activeRentals, overdueRentals,
     totalStudents, unpaid, categoryCounts, recentRentals,
   ] = await Promise.all([
-    Item.countDocuments(),
-    Item.countDocuments({ status: 'available' }),
-    Item.countDocuments({ status: 'rented' }),
-    Item.countDocuments({ status: 'maintenance' }),
-    Item.countDocuments({ status: 'damaged' }),
-    Rental.countDocuments({ status: 'pending' }),
-    Rental.countDocuments({ status: 'pending_return' }),
-    Rental.countDocuments({ status: 'approved' }),
-    Rental.countDocuments({ status: 'approved', dueDate: { $lt: now } }),
-    User.countDocuments({ role: 'student' }),
-    unpaidTotal(),
-    Item.aggregate([{ $group: { _id: '$category', count: { $sum: 1 } } }, { $sort: { _id: 1 } }]),
-    Rental.find().sort({ createdAt: -1 }).limit(10).populate('user', 'name'),
+    Item.countDocuments(scope),
+    Item.countDocuments({ ...scope, status: 'available' }),
+    Item.countDocuments({ ...scope, status: 'rented' }),
+    Item.countDocuments({ ...scope, status: 'maintenance' }),
+    Item.countDocuments({ ...scope, status: 'damaged' }),
+    Rental.countDocuments({ ...scope, status: 'pending' }),
+    Rental.countDocuments({ ...scope, status: 'pending_return' }),
+    Rental.countDocuments({ ...scope, status: 'approved' }),
+    Rental.countDocuments({ ...scope, status: 'approved', dueDate: { $lt: now } }),
+    studentCount,
+    unpaidTotal(scope),
+    Item.aggregate([{ $match: scope }, { $group: { _id: '$category', count: { $sum: 1 } } }, { $sort: { _id: 1 } }]),
+    Rental.find(scope).sort({ createdAt: -1 }).limit(10).populate('user', 'name'),
   ]);
 
   res.render('admin/dashboard', {
@@ -122,6 +206,25 @@ router.get('/dashboard', safe(async (req, res) => {
     totalStudents, unpaid, categoryCounts, recentRentals,
   });
 }));
+
+
+// Builds the items filter from the category and hub choices on the Items page
+async function buildItemFilter(categoryQ, hubQ) {
+  const category = Item.CATEGORIES.includes(categoryQ) ? categoryQ : 'all';
+  const filter = {};
+  if (category !== 'all') filter.category = category;
+
+  let hub = 'all';
+  const code = String(hubQ || '').trim().toUpperCase();
+  if (code === 'NONE') {
+    hub = 'none';
+    filter.hub = null; // matches items with no hub
+  } else if (code && code !== 'ALL') {
+    const h = await Hub.findOne({ code }).select('_id code');
+    if (h) { hub = h.code; filter.hub = h._id; }
+  }
+  return { filter, category, hub };
+}
 
 
 const ITEM_SORTS = {
@@ -142,6 +245,7 @@ const WEEKS_SHOWN = 8;
 
 router.get('/api/stats', safe(async (req, res) => {
   const DAY = 86400000;
+  const scope = listScope(req);
 
   // Start of this week (Monday 00:00, Philippine time)
   const manila = new Date(Date.now() + 8 * 3600000);
@@ -156,10 +260,10 @@ router.get('/api/stats', safe(async (req, res) => {
   }
 
   const [weekCounts, statusRows, topRows] = await Promise.all([
-    Promise.all(ranges.map((r) => Rental.countDocuments({ createdAt: { $gte: r.start, $lt: r.end } }))),
-    Item.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Promise.all(ranges.map((r) => Rental.countDocuments({ ...scope, createdAt: { $gte: r.start, $lt: r.end } }))),
+    Item.aggregate([{ $match: scope }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
     Rental.aggregate([
-      { $match: { status: { $in: ['approved', 'pending_return', 'returned'] } } },
+      { $match: { ...scope, status: { $in: ['approved', 'pending_return', 'returned'] } } },
       { $group: { _id: '$itemName', count: { $sum: 1 } } },
       { $sort: { count: -1, _id: 1 } },
       { $limit: 5 },
@@ -182,20 +286,30 @@ router.get('/api/stats', safe(async (req, res) => {
 
 // ---------- Manage Items ----------
 router.get('/items', safe(async (req, res) => {
-  const category = Item.CATEGORIES.includes(req.query.category) ? req.query.category : 'all';
+  const officer = isOfficer(req);
+  const own = officer ? res.locals.scopeHub : null;
+
+  // An officer is always limited to their own hub, whatever the address says
+  const { filter, category, hub } = await buildItemFilter(req.query.category, officer ? own.code : req.query.hub);
   if (hasSort(req.query.sort)) req.session.itemSort = req.query.sort;
   const sort = hasSort(req.session.itemSort) ? req.session.itemSort : 'category';
 
-  const filter = category === 'all' ? {} : { category };
-  const items = await Item.find(filter)
-    .collation({ locale: 'en', numericOrdering: true })
-    .sort(ITEM_SORTS[sort].sort);
+  const [items, hubs] = await Promise.all([
+    Item.find(filter)
+      .collation({ locale: 'en', numericOrdering: true })
+      .sort(ITEM_SORTS[sort].sort)
+      .populate('hub', 'code name'),
+    officer ? Promise.resolve([own]) : Hub.find().sort({ active: -1, name: 1 }),
+  ]);
 
-  res.render('admin/items', { items, category, categories: Item.CATEGORIES, sort, sortOptions: ITEM_SORTS });
+  res.render('admin/items', {
+    items, category, hub, hubs, categories: Item.CATEGORIES, sort, sortOptions: ITEM_SORTS, officerView: officer,
+  });
 }));
 
 
 const CODE_PREFIX = {
+  'School Supplies': 'SUP',
   'Electronics': 'ELE',
   'Board and Card Games': 'GAM',
   'Sports Equipment': 'SPO',
@@ -215,7 +329,7 @@ async function nextCodes(prefix, count) {
 const MAX_BATCH = 100;
 
 router.post('/items/add', safe(async (req, res) => {
-  const back = itemsUrl(req.body.back_category);
+  const back = itemsUrl(req.body.back_category, req.body.back_hub);
   const typed = (req.body.item_code || '').trim();
   const itemName = (req.body.item_name || '').trim();
   const category = req.body.category;
@@ -228,15 +342,20 @@ router.post('/items/add', safe(async (req, res) => {
     return go(req, res, back, 'error', `Quantity must be between 1 and ${MAX_BATCH}.`);
   }
 
+  // An officer can only add items to their own hub
+  const wantedHub = isOfficer(req) ? String(res.locals.scopeHub._id) : req.body.hub;
+  const hub = mongoose.isValidObjectId(wantedHub) ? await Hub.findOne({ _id: wantedHub, active: true }) : null;
+  if (!hub) return go(req, res, back, 'error', 'Choose an active hub for this item.');
+
   // One unit with a code typed by the admin: use it exactly as typed
   if (typed && quantity === 1) {
     try {
-      await Item.create({ itemCode: typed, itemName, category, status });
+      await Item.create({ itemCode: typed, itemName, category, status, hub: hub._id });
     } catch (err) {
       if (err.code === 11000) return go(req, res, back, 'error', 'An item with that code already exists.');
       throw err;
     }
-    return go(req, res, back, 'success', `Item added with code ${typed}.`);
+    return go(req, res, back, 'success', `Item added to ${hub.code} with code ${typed}.`);
   }
 
   // Otherwise the code is automatic: a typed code is the prefix, a blank one uses the category prefix
@@ -245,10 +364,10 @@ router.post('/items/add', safe(async (req, res) => {
   for (let attempt = 0; attempt < 3; attempt++) {
     const codes = await nextCodes(prefix, quantity);
     try {
-      await Item.insertMany(codes.map((itemCode) => ({ itemCode, itemName, category, status })));
+      await Item.insertMany(codes.map((itemCode) => ({ itemCode, itemName, category, status, hub: hub._id })));
       const range = codes.length === 1 ? codes[0] : `${codes[0]} to ${codes[codes.length - 1]}`;
       return go(req, res, back, 'success',
-        codes.length === 1 ? `Item added with code ${range}.` : `${codes.length} items added (${range}).`);
+        codes.length === 1 ? `Item added to ${hub.code} with code ${range}.` : `${codes.length} items added to ${hub.code} (${range}).`);
     } catch (err) {
       if (err.code !== 11000) throw err; // another admin took a code a moment ago: try again
     }
@@ -257,7 +376,7 @@ router.post('/items/add', safe(async (req, res) => {
 }));
 
 router.post('/items/:id/edit', safe(async (req, res) => {
-  const back = itemsUrl(req.body.back_category);
+  const back = itemsUrl(req.body.back_category, req.body.back_hub);
   const itemCode = (req.body.item_code || '').trim();
   const itemName = (req.body.item_name || '').trim();
   const category = req.body.category;
@@ -266,22 +385,41 @@ router.post('/items/:id/edit', safe(async (req, res) => {
     return go(req, res, back, 'error', 'Invalid item details.');
   }
 
+  // An officer can only edit items of their own hub
+  const current = await Item.findOne({ _id: req.params.id, ...actScope(req) });
+  if (!current) return go(req, res, back, 'error', 'Item not found.');
+
+  // Changing the hub (admins only): the new hub must be active, and an item out on rental can't move
+  let hubId = current.hub;
+  const wanted = isOfficer(req) ? String(current.hub || '') : String(req.body.hub || '');
+  if (wanted !== String(current.hub || '')) {
+    if (!mongoose.isValidObjectId(wanted) || !(await Hub.exists({ _id: wanted, active: true }))) {
+      return go(req, res, back, 'error', 'Choose an active hub.');
+    }
+    if (current.status === 'rented') {
+      return go(req, res, back, 'error', "This item is out on rental, so it can't move to another hub yet.");
+    }
+    hubId = wanted;
+  }
+
   let item;
   try {
-    item = await Item.findByIdAndUpdate(req.params.id, { itemCode, itemName, category }, { new: true });
+    item = await Item.findByIdAndUpdate(req.params.id, { itemCode, itemName, category, hub: hubId }, { new: true });
   } catch (err) {
     if (err.code === 11000) return go(req, res, back, 'error', 'An item with that code already exists.');
     throw err;
   }
-  if (!item) return go(req, res, back, 'error', 'Item not found.');
 
-  // Keep the copies stored inside rentals in sync
+  // Keep the copies stored inside rentals in sync (a rental keeps the hub it was borrowed from)
   await Rental.updateMany({ item: item._id }, { itemCode, itemName, category });
   go(req, res, back, 'success', 'Item details updated.');
 }));
 
+
+
+
 router.post('/items/:id/status', safe(async (req, res) => {
-  const back = itemsUrl(req.body.back_category);
+  const back = itemsUrl(req.body.back_category, req.body.back_hub);
   const status = req.body.status;
 
   if (!validId(req.params.id) || !['available', 'maintenance', 'damaged'].includes(status)) {
@@ -290,29 +428,33 @@ router.post('/items/:id/status', safe(async (req, res) => {
 
   // An item that is out on rental can't be changed by hand
   const item = await Item.findOneAndUpdate(
-    { _id: req.params.id, status: { $ne: 'rented' } },
+    { _id: req.params.id, status: { $ne: 'rented' }, ...actScope(req) },
     { status }
   );
-  if (!item) return go(req, res, back, 'error', 'This item is currently rented. Its status changes when it is returned.');
+  if (!item) return go(req, res, back, 'error', "This item can't be changed right now. If it is rented, its status changes when it is returned.");
   go(req, res, back, 'success', 'Item status updated.');
 }));
 
 router.post('/items/:id/delete', safe(async (req, res) => {
-  const back = itemsUrl(req.body.back_category);
+  const back = itemsUrl(req.body.back_category, req.body.back_hub);
   if (!validId(req.params.id)) return go(req, res, back, 'error', 'Invalid item.');
 
-  const active = await Rental.countDocuments({ item: req.params.id, status: { $ne: 'returned' } });
+  const item = await Item.findOne({ _id: req.params.id, ...actScope(req) });
+  if (!item) return go(req, res, back, 'error', 'Item not found.');
+
+  const active = await Rental.countDocuments({ item: item._id, status: { $ne: 'returned' } });
   if (active > 0) return go(req, res, back, 'error', 'Cannot delete an item that is currently rented or pending.');
 
-  await Item.deleteOne({ _id: req.params.id });
+  await Item.deleteOne({ _id: item._id });
   go(req, res, back, 'success', 'Item deleted successfully.');
 }));
 
 // ---------- Manage Rentals ----------
 router.get('/rentals', safe(async (req, res) => {
+  const scope = listScope(req);
   const [pending, active] = await Promise.all([
-    Rental.find({ status: 'pending' }).sort({ createdAt: 1 }).populate('user', 'name email'),
-    Rental.find({ status: 'approved' }).sort({ dueDate: 1 }).populate('user', 'name email'),
+    Rental.find({ ...scope, status: 'pending' }).sort({ createdAt: 1 }).populate('user', 'name email'),
+    Rental.find({ ...scope, status: 'approved' }).sort({ dueDate: 1 }).populate('user', 'name email'),
   ]);
   res.render('admin/rentals', { pending, active, now: new Date(), ...(await dueLimits()) });
 }));
@@ -321,7 +463,7 @@ router.post('/rentals/:id/approve', safe(async (req, res) => {
   const back = '/admin/rentals';
   if (!validId(req.params.id)) return go(req, res, back, 'error', 'Invalid rental.');
 
-  // The admin picks the deadline: between tomorrow and MAX_LOAN_DAYS from today
+  // The admin picks the deadline: between tomorrow and the maximum loan from today
   const { minDue, maxDue, maxLoanDays } = await dueLimits();
   const dueStr = req.body.due_date;
   const due = parseDueDate(dueStr);
@@ -330,7 +472,7 @@ router.post('/rentals/:id/approve', safe(async (req, res) => {
   }
 
   const rental = await Rental.findOneAndUpdate(
-    { _id: req.params.id, status: 'pending' },
+    { _id: req.params.id, status: 'pending', ...actScope(req) },
     { status: 'approved', dueDate: due },
     { new: true }
   );
@@ -351,13 +493,12 @@ router.post('/rentals/:id/extend', safe(async (req, res) => {
   const back = '/admin/rentals';
   if (!validId(req.params.id)) return go(req, res, back, 'error', 'Invalid rental.');
 
-  const rental = await Rental.findOne({ _id: req.params.id, status: 'approved' });
+  const rental = await Rental.findOne({ _id: req.params.id, status: 'approved', ...actScope(req) });
   if (!rental) return go(req, res, back, 'error', 'Only active rentals can be extended.');
 
   const { minDue, maxDue, maxLoanDays } = await dueLimits();
   const dueStr = req.body.due_date;
   const due = parseDueDate(dueStr);
-  console.log('EXTEND', { dueStr, current: rental.dueDate.toISOString(), chosen: due && due.toISOString() });
   if (!due || dueStr < minDue || dueStr > maxDue) {
     return go(req, res, back, 'error', `Choose a date between tomorrow and ${maxLoanDays} days from now.`);
   }
@@ -365,7 +506,7 @@ router.post('/rentals/:id/extend', safe(async (req, res) => {
     return go(req, res, back, 'error', 'A deadline can only be extended. Choose a date after the current due date.');
   }
 
-  // The dueDate filter makes "only later" hold even if two admins act at the same moment
+  // The dueDate filter makes "only later" hold even if two people act at the same moment
   const updated = await Rental.findOneAndUpdate(
     { _id: rental._id, status: 'approved', dueDate: { $lt: due } },
     { dueDate: due, dueSoonNotified: false, overdueNotified: false },
@@ -386,7 +527,7 @@ router.post('/rentals/:id/reject', safe(async (req, res) => {
   const back = '/admin/rentals';
   if (!validId(req.params.id)) return go(req, res, back, 'error', 'Invalid rental.');
 
-  const rental = await Rental.findOneAndDelete({ _id: req.params.id, status: 'pending' });
+  const rental = await Rental.findOneAndDelete({ _id: req.params.id, status: 'pending', ...actScope(req) });
   if (!rental) return go(req, res, back, 'error', 'Request not found or already handled.');
 
   await Item.updateOne({ _id: rental.item, status: 'rented' }, { status: 'available' });
@@ -401,9 +542,10 @@ router.post('/rentals/:id/reject', safe(async (req, res) => {
 
 // ---------- Process Returns ----------
 router.get('/returns', safe(async (req, res) => {
+  const scope = listScope(req);
   const [pending, recent, rules] = await Promise.all([
-    Rental.find({ status: 'pending_return' }).sort({ updatedAt: 1 }).populate('user', 'name email'),
-    Rental.find({ status: 'returned' }).sort({ returnDate: -1 }).limit(10).populate('user', 'name'),
+    Rental.find({ ...scope, status: 'pending_return' }).sort({ updatedAt: 1 }).populate('user', 'name email'),
+    Rental.find({ ...scope, status: 'returned' }).sort({ returnDate: -1 }).limit(10).populate('user', 'name'),
     getSettings(),
   ]);
 
@@ -433,7 +575,7 @@ router.post('/returns/process', safe(async (req, res) => {
     }
   }
 
-  const current = await Rental.findOne({ _id: rentalId, status: 'pending_return' });
+  const current = await Rental.findOne({ _id: rentalId, status: 'pending_return', ...actScope(req) });
   if (!current) return go(req, res, back, 'error', 'Rental not found or already processed.');
 
   // Late fee is counted until the student asked to return, and recomputed here (not trusted from the form)
@@ -457,7 +599,7 @@ router.post('/returns/process', safe(async (req, res) => {
     };
   }
 
-  const rental = await Rental.findOneAndUpdate({ _id: rentalId, status: 'pending_return' }, update);
+  const rental = await Rental.findOneAndUpdate({ _id: current._id, status: 'pending_return' }, update);
   if (!rental) return go(req, res, back, 'error', 'Rental not found or already processed.');
 
   const itemStatus = { good: 'available', dirty: 'maintenance', damaged: 'damaged' }[condition];
@@ -486,12 +628,13 @@ router.post('/returns/process', safe(async (req, res) => {
 // ---------- Penalties ----------
 router.get('/penalties', safe(async (req, res) => {
   const status = PENALTY_FILTERS.includes(req.query.status) ? req.query.status : 'all';
+  const scope = listScope(req);
   const [rentals, unpaid] = await Promise.all([
-    Rental.find(penaltyQuery(status))
+    Rental.find({ ...penaltyQuery(status), ...scope })
       .sort({ updatedAt: -1 })
       .populate('user', 'name email')
       .populate('penalty.paidBy', 'name'),
-    unpaidTotal(),
+    unpaidTotal(scope),
   ]);
   res.render('admin/penalties', { rentals, status, unpaid });
 }));
@@ -501,7 +644,7 @@ router.post('/penalties/:id/paid', safe(async (req, res) => {
   if (!validId(req.params.id)) return go(req, res, back, 'error', 'Invalid penalty.');
 
   const rental = await Rental.findOneAndUpdate(
-    { _id: req.params.id, 'penalty.paid': false, 'penalty.waived': false },
+    { _id: req.params.id, 'penalty.paid': false, 'penalty.waived': false, ...actScope(req) },
     { $set: { 'penalty.paid': true, 'penalty.paidAt': new Date(), 'penalty.paidBy': req.session.userId } }
   );
   if (!rental) return go(req, res, back, 'error', 'Penalty not found or already settled.');
@@ -521,7 +664,7 @@ router.post('/penalties/:id/waive', safe(async (req, res) => {
   if (!validId(req.params.id)) return go(req, res, back, 'error', 'Invalid penalty.');
 
   const rental = await Rental.findOneAndUpdate(
-    { _id: req.params.id, 'penalty.paid': false, 'penalty.waived': false },
+    { _id: req.params.id, 'penalty.paid': false, 'penalty.waived': false, ...actScope(req) },
     { $set: { 'penalty.waived': true, 'penalty.paidAt': new Date(), 'penalty.paidBy': req.session.userId } }
   );
   if (!rental) return go(req, res, back, 'error', 'Penalty not found or already settled.');
@@ -540,10 +683,15 @@ router.post('/penalties/:id/waive', safe(async (req, res) => {
 router.get('/history', safe(async (req, res) => {
   const allowed = ['pending', 'approved', 'pending_return', 'returned'];
   const status = allowed.includes(req.query.status) ? req.query.status : 'all';
-  const filter = status === 'all' ? {} : { status };
+  const filter = { ...listScope(req), ...(status === 'all' ? {} : { status }) };
 
   const rentals = await Rental.find(filter).sort({ createdAt: -1 }).populate('user', 'name email');
   res.render('admin/history', { rentals, status });
 }));
+
+
+// Hubs and officers: admins only
+router.use(['/hubs', '/officers'], adminOnly);
+router.use(require('./admin-hubs'));
 
 module.exports = router;

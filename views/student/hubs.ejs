@@ -1,0 +1,52 @@
+<%- include('../partials/student-top', { title: 'Hubs', activePage: 'hubs' }) %>
+
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Hubs</h1>
+        <p class="page-sub">Campus units that lend items. Pick one to see what it has.</p>
+    </div>
+</div>
+
+<% if (hubs.length > 0) { %>
+    <div class="hub-dir">
+        <% hubs.forEach(h => {
+            const i = info[String(h._id)] || { names: [], available: 0 };
+            const shown = i.names.slice(0, 3);
+            const rest = i.names.length - shown.length;
+        %>
+            <article class="hubc">
+                <div class="hubc-top">
+                    <div class="hubc-code notranslate" translate="no"><%= h.code %></div>
+                    <div>
+                        <h3 class="notranslate" translate="no"><%= h.name %></h3>
+                        <small><%= i.available %> item<%= i.available === 1 ? '' : 's' %> available</small>
+                    </div>
+                </div>
+
+                <% if (h.location || h.hours || h.contact) { %>
+                    <ul class="hubc-meta">
+                        <% if (h.location) { %><li><i class="ti ti-map-pin" aria-hidden="true"></i><%= h.location %></li><% } %>
+                        <% if (h.hours) { %><li><i class="ti ti-clock" aria-hidden="true"></i><%= h.hours %></li><% } %>
+                        <% if (h.contact) { %><li><i class="ti ti-mail" aria-hidden="true"></i><%= h.contact %></li><% } %>
+                    </ul>
+                <% } %>
+
+                <div class="hubc-lends">
+                    <span class="hubc-label">Lends</span>
+                    <% if (shown.length > 0) { %>
+                        <% shown.forEach(n => { %><span class="badge badge-hub notranslate" translate="no"><%= n %></span><% }) %>
+                        <% if (rest > 0) { %><span class="badge badge-more">+<%= rest %> more</span><% } %>
+                    <% } else { %>
+                        <span class="muted">No items yet</span>
+                    <% } %>
+                </div>
+
+                <a href="/hubs/<%= encodeURIComponent(h.code) %>" class="btn btn-primary btn-sm">View inventory <i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+            </article>
+        <% }) %>
+    </div>
+<% } else { %>
+    <div class="table-container"><div class="empty-state"><p>No hubs yet.</p></div></div>
+<% } %>
+
+<%- include('../partials/student-bottom') %>

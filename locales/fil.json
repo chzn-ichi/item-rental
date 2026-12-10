@@ -1,5 +1,6 @@
 {
   "nav": {
+    "hubs": "Mga Hub",
     "dashboard": "Dashboard", "borrow": "Humiram", "myRentals": "Mga hiram ko", "overdue": "Lampas na",
     "penalties": "Mga multa", "items": "Mga gamit", "rentals": "Mga hiram", "returns": "Mga pagsasauli",
     "history": "Kasaysayan", "settings": "Mga setting", "profile": "Aking profile",

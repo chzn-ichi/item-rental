@@ -1,3 +1,4 @@
+<!-- views/auth.ejs -->
 <%- include('partials/auth-top', { title: t('auth.login') }) %>
 
 <div class="form-toggles">
@@ -6,7 +7,7 @@
 </div>
 
 <!-- Login form -->
-<div id="login-form" class="auth-form" style="display: <%= activeForm === 'login' ? 'block' : 'none' %>">
+<div id="login-form" class="auth-form" <%- activeForm === 'login' ? 'style="display:block"' : 'style="display:none"' %>>
     <h2><%= t('auth.welcomeBack') %></h2>
     <p class="form-subtitle"><%= t('auth.loginSubtitle') %></p>
 
@@ -26,7 +27,7 @@
 </div>
 
 <!-- Register form -->
-<div id="register-form" class="auth-form" style="display: <%= activeForm === 'register' ? 'block' : 'none' %>">
+<div id="register-form" class="auth-form" <%- activeForm === 'register' ? 'style="display:block"' : 'style="display:none"' %>>
     <h2><%= t('auth.createAccount') %></h2>
     <p class="form-subtitle"><%= t('auth.registerSubtitle') %></p>
 

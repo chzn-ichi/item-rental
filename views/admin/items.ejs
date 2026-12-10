@@ -1,61 +1,100 @@
+<!-- views/items.ejs -->
+
 <%- include('../partials/admin-top', { title: 'Manage Items', activePage: 'items' }) %>
+
+<%
+  const activeHubs = hubs.filter((h) => h.active);
+  const link = (c, h) => {
+    const p = [];
+    if (c && c !== 'all') p.push('category=' + encodeURIComponent(c));
+    if (h && h !== 'all') p.push('hub=' + encodeURIComponent(h));
+    return '/admin/items' + (p.length ? '?' + p.join('&') : '');
+  };
+%>
 
 <div class="page-head">
     <div>
         <h1 class="page-title">Manage items</h1>
-        <p class="page-sub">Add, edit, and track the condition of every item.</p>
+        <p class="page-sub"><%= locals.officerView ? 'Add, edit, and track the items of your hub.' : 'Read-only view of the items in every hub. Hub officers manage the stock.' %></p>
     </div>
 </div>
 
-<div class="table-container">
-    <h3>Add new item</h3>
-    <form method="POST" action="/admin/items/add" class="card-body"
-          data-confirm="Check that the details are correct before adding."
-          data-confirm-title="Add item" data-confirm-label="Add item"
-          data-confirm-fields="item_code:Item code (blank = automatic)|item_name:Item name|category:Category|status:Initial status|quantity:Quantity">
-        <input type="hidden" name="back_category" value="<%= category %>">
-        <div class="form-row">
-            <div>
-                <label>Item code <span class="muted">(optional)</span></label>
-                <input type="text" name="item_code" placeholder="Automatic, e.g. ELE-001" class="field">
+<% if (locals.officerView) { %>
+    <div class="table-container">
+        <h3>Add new item</h3>
+        <% if (activeHubs.length === 0) { %>
+            <div class="card-body">
+                <p class="form-hint" style="margin-top: 0;">Add a hub first in <a href="/admin/hubs">Hubs</a>, because every item belongs to a hub.</p>
             </div>
-            <div>
-                <label>Item name</label>
-                <input type="text" name="item_name" required placeholder="Item name" class="field">
-            </div>
-            <div>
-                <label>Category</label>
-                <select name="category" class="field">
-                    <% categories.forEach(c => { %><option value="<%= c %>"><%= c %></option><% }) %>
-                </select>
-            </div>
-            <div>
-                <label>Initial status</label>
-                <select name="status" class="field">
-                    <option value="available">Available</option>
-                    <option value="maintenance">Under maintenance</option>
-                    <option value="damaged">Damaged</option>
-                </select>
-            </div>
-            <div>
-                <label>Quantity</label>
-                <input type="number" name="quantity" value="1" min="1" max="100" required class="field">
-            </div>
-            <div><button type="submit" class="btn btn-primary btn-block">Add item</button></div>
-        </div>
-        <p class="form-hint">Leave the code blank and UniRent numbers the item from its category (ELE-001, GAM-001, and so on). A quantity above 1 creates consecutive codes. To use your own prefix, type it (for example MAT) and you get MAT-001, MAT-002.</p>
-    </form>
+        <% } else { %>
+            <form method="POST" action="/admin/items/add" class="card-body"
+                data-confirm="Check that the details are correct before adding."
+                data-confirm-title="Add item" data-confirm-label="Add item"
+                data-confirm-fields="item_code:Item code (blank = automatic)|item_name:Item name|category:Category|hub:Hub|status:Initial status|quantity:Quantity">
+                <input type="hidden" name="back_category" value="<%= category %>">
+                <input type="hidden" name="back_hub" value="<%= hub %>">
+                <div class="form-row">
+                    <div>
+                        <label>Item code <span class="muted">(optional)</span></label>
+                        <input type="text" name="item_code" placeholder="Automatic, e.g. ELE-001" class="field">
+                    </div>
+                    <div>
+                        <label>Item name</label>
+                        <input type="text" name="item_name" required placeholder="Item name" class="field">
+                    </div>
+                    <div>
+                        <label>Category</label>
+                        <select name="category" class="field">
+                            <% categories.forEach(c => { %><option value="<%= c %>"><%= c %></option><% }) %>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Hub</label>
+                        <select name="hub" required class="field">
+                            <% activeHubs.forEach(h => { %>
+                                <option value="<%= h._id %>" <%= hub === h.code ? 'selected' : '' %>><%= h.code %> - <%= h.name %></option>
+                            <% }) %>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Initial status</label>
+                        <select name="status" class="field">
+                            <option value="available">Available</option>
+                            <option value="maintenance">Under maintenance</option>
+                            <option value="damaged">Damaged</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Quantity</label>
+                        <input type="number" name="quantity" value="1" min="1" max="100" required class="field">
+                    </div>
+                    <div><button type="submit" class="btn btn-primary btn-block">Add item</button></div>
+                </div>
+                <p class="form-hint">Leave the code blank and UniRent numbers the item from its category (ELE-001, SUP-001, and so on). A quantity above 1 creates consecutive codes. To use your own prefix, type it (for example MAT) and you get MAT-001, MAT-002.</p>
+            </form>
+        <% } %>
+    </div>
+<% } %>
+
+
+<div class="category-filter">
+    <a href="<%= link('all', hub) %>" class="filter-btn <%= category === 'all' ? 'active' : '' %>">All categories</a>
+    <% categories.forEach(c => { %>
+        <a href="<%= link(c, hub) %>" class="filter-btn <%= category === c ? 'active' : '' %>"><%= c %></a>
+    <% }) %>
 </div>
 
 <div class="toolbar">
-    <div class="category-filter">
-        <a href="/admin/items" class="filter-btn <%= category === 'all' ? 'active' : '' %>">All categories</a>
-        <% categories.forEach(c => { %>
-            <a href="/admin/items?category=<%= encodeURIComponent(c) %>" class="filter-btn <%= category === c ? 'active' : '' %>"><%= c %></a>
+    <div class="category-filter" <%- locals.officerView ? 'hidden' : '' %>>
+        <a href="<%= link(category, 'all') %>" class="filter-btn <%= hub === 'all' ? 'active' : '' %>">All hubs</a>
+        <% hubs.forEach(h => { %>
+            <a href="<%= link(category, h.code) %>" class="filter-btn <%= hub === h.code ? 'active' : '' %>"><span class="notranslate" translate="no"><%= h.code %></span></a>
         <% }) %>
+        <a href="<%= link(category, 'none') %>" class="filter-btn <%= hub === 'none' ? 'active' : '' %>">No hub</a>
     </div>
     <form method="GET" action="/admin/items" class="inline-form">
         <input type="hidden" name="category" value="<%= category %>">
+        <input type="hidden" name="hub" value="<%= hub %>">
         <label for="sort-by" class="date-label">Sort by</label>
         <select id="sort-by" name="sort" class="select-sm" onchange="this.form.submit()">
             <% Object.entries(sortOptions).forEach(([key, opt]) => { %>
@@ -65,58 +104,86 @@
     </form>
 </div>
 
+
 <div class="table-container">
-    <h3>All items<% if (category !== 'all') { %> - <%= category %><% } %> <span class="count">(<%= items.length %>)</span></h3>
+    <h3>All items<% if (category !== 'all') { %> - <%= category %><% } %><% if (hub !== 'all') { %> - <%= hub === 'none' ? 'No hub' : hub %><% } %> <span class="count">(<%= items.length %>)</span></h3>
     <% if (items.length > 0) { %>
         <table>
             <thead>
-                <tr><th>Item code</th><th>Item name</th><th>Category</th><th>Status</th><th>Date added</th><th>Actions</th></tr>
+                <tr><th>Item code</th><th>Item name</th><th>Category</th><th>Hub</th><th>Status</th><th>Date added</th><th>Actions</th></tr>
             </thead>
             <tbody>
                 <% items.forEach(item => { %>
-                    <tr>
-                        <td>
-                            <!-- Empty form; the inputs in this row point to it with the form="" attribute -->
-                            <form id="edit-<%= item._id %>" method="POST" action="/admin/items/<%= item._id %>/edit">
-                                <input type="hidden" name="back_category" value="<%= category %>">
-                            </form>
-                            <input form="edit-<%= item._id %>" type="text" name="item_code" value="<%= item.itemCode %>" class="edit-input" required>
-                        </td>
-                        <td><input form="edit-<%= item._id %>" type="text" name="item_name" value="<%= item.itemName %>" class="edit-input wide" required></td>
-                        <td>
-                            <select form="edit-<%= item._id %>" name="category" class="select-sm">
-                                <% categories.forEach(c => { %>
-                                    <option value="<%= c %>" <%= item.category === c ? 'selected' : '' %>><%= c %></option>
-                                <% }) %>
-                            </select>
-                        </td>
-                        <td>
-                            <% if (item.status === 'rented') { %>
-                                <%- helpers.itemStatusBadge('rented') %>
-                            <% } else { %>
-                                <form method="POST" action="/admin/items/<%= item._id %>/status">
+                    <% if (!locals.officerView) { %>
+                        <tr>
+                            <td><strong><span translate="no"><%= item.itemCode %></span></strong></td>
+                            <td><span translate="no"><%= item.itemName %></span></td>
+                            <td><%- helpers.categoryBadge(item.category) %></td>
+                            <td><span translate="no"><%= item.hub ? item.hub.code : 'No hub' %></span></td>
+                            <td><%- helpers.itemStatusBadge(item.status) %></td>
+                            <td><%= helpers.formatDate(item.createdAt) %></td>
+                            <td><small class="muted">View only</small></td>
+                        </tr>
+                    <% } else { %>
+                        <tr>
+                            <td>
+                                <!-- Empty form; the inputs in this row point to it with the form="" attribute -->
+                                <form id="edit-<%= item._id %>" method="POST" action="/admin/items/<%= item._id %>/edit">
                                     <input type="hidden" name="back_category" value="<%= category %>">
-                                    <select name="status" onchange="this.form.submit()" class="select-sm">
-                                        <option value="available" <%= item.status === 'available' ? 'selected' : '' %>>Available</option>
-                                        <option value="maintenance" <%= item.status === 'maintenance' ? 'selected' : '' %>>Under maintenance</option>
-                                        <option value="damaged" <%= item.status === 'damaged' ? 'selected' : '' %>>Damaged</option>
-                                    </select>
+                                    <input type="hidden" name="back_hub" value="<%= hub %>">
                                 </form>
-                            <% } %>
-                        </td>
-                        <td><%= helpers.formatDate(item.createdAt) %></td>
-                        <td>
-                            <div class="row-actions">
-                                <button form="edit-<%= item._id %>" type="submit" class="btn btn-sm btn-primary">Save</button>
-                                <form method="POST" action="/admin/items/<%= item._id %>/delete"
-                                      data-confirm="This item will be permanently deleted."
-                                      data-confirm-title="Delete item" data-confirm-label="Delete" data-confirm-type="danger">
-                                    <input type="hidden" name="back_category" value="<%= category %>">
-                                    <button type="submit" class="btn btn-sm btn-danger-outline">Delete</button>
-                                </form>
-                            </div>
-                        </td>
-                    </tr>
+                                <input form="edit-<%= item._id %>" type="text" name="item_code" value="<%= item.itemCode %>" class="edit-input" required>
+                            </td>
+                            <td><input form="edit-<%= item._id %>" type="text" name="item_name" value="<%= item.itemName %>" class="edit-input wide" required></td>
+                            <td>
+                                <select form="edit-<%= item._id %>" name="category" class="select-sm">
+                                    <% categories.forEach(c => { %>
+                                        <option value="<%= c %>" <%= item.category === c ? 'selected' : '' %>><%= c %></option>
+                                    <% }) %>
+                                </select>
+                            </td>
+                            <td>
+                                <select form="edit-<%= item._id %>" name="hub" class="select-sm notranslate" translate="no">
+                                    <% if (!item.hub) { %><option value="" selected>No hub</option><% } %>
+                                    <% hubs.forEach(h => { const cur = item.hub && String(item.hub._id) === String(h._id); if (h.active || cur) { %>
+                                        <option value="<%= h._id %>" <%= cur ? 'selected' : '' %>><%= h.code %><%= h.active ? '' : ' (inactive)' %></option>
+                                    <% } }) %>
+                                </select>
+                            </td>
+                            <td>
+                                <% if (item.status === 'rented') { %>
+                                    <%- helpers.itemStatusBadge('rented') %>
+                                <% } else { %>
+                                    <form method="POST" action="/admin/items/<%= item._id %>/status">
+                                        <input type="hidden" name="back_category" value="<%= category %>">
+                                        <input type="hidden" name="back_hub" value="<%= hub %>">
+                                        <select name="status" onchange="this.form.submit()" class="select-sm">
+                                            <option value="available" <%= item.status === 'available' ? 'selected' : '' %>>Available</option>
+                                            <option value="maintenance" <%= item.status === 'maintenance' ? 'selected' : '' %>>Under maintenance</option>
+                                            <option value="damaged" <%= item.status === 'damaged' ? 'selected' : '' %>>Damaged</option>
+                                        </select>
+                                    </form>
+                                <% } %>
+                            </td>
+                            <td><%= helpers.formatDate(item.createdAt) %></td>
+                            <td>
+                                <div class="row-actions">
+                                    <button form="edit-<%= item._id %>" type="submit" class="btn btn-sm btn-primary">Save</button>
+                                    <% if (item.status === 'rented') { %>
+                                        <button type="button" class="btn btn-sm btn-disabled" disabled title="This item is currently rented">Delete</button>
+                                    <% } else { %>
+                                        <form method="POST" action="/admin/items/<%= item._id %>/delete"
+                                            data-confirm="This item will be permanently deleted."
+                                            data-confirm-title="Delete item" data-confirm-label="Delete" data-confirm-type="danger">
+                                            <input type="hidden" name="back_category" value="<%= category %>">
+                                            <input type="hidden" name="back_hub" value="<%= hub %>">
+                                            <button type="submit" class="btn btn-sm btn-danger-outline">Delete</button>
+                                        </form>
+                                    <% } %>
+                                </div>
+                            </td>
+                        </tr>
+                    <% } %>
                 <% }) %>
             </tbody>
         </table>

@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const express = require('express');
 const bcrypt = require('bcrypt');
 const User = require('../models/User');
+const Hub = require('../models/Hub');
 const {
   sendPasswordResetCodeEmail,
   sendWelcomeEmail,
@@ -76,7 +77,7 @@ function hashCode(userId, code) {
 // Send already-logged-in users to their own dashboard
 function redirectIfLoggedIn(req, res, next) {
   if (!req.session.userId) return next();
-  res.redirect(req.session.role === 'admin' ? '/admin/dashboard' : '/dashboard');
+  res.redirect(req.session.role === 'student' ? '/dashboard' : '/admin/dashboard');
 }
 
 // Creates a fresh 6-digit code, stores only its hash, and emails it
@@ -213,15 +214,22 @@ router.post('/admin/login', adminLoginLimiter, redirectIfLoggedIn, async (req, r
     const valid =
       user &&
       (await bcrypt.compare(password, user.passwordHash)) &&
-      user.role === 'admin';
+      (user.role === 'admin' || user.role === 'officer');
 
     // Same message for a wrong password, an unknown email, or a student account
     if (!valid) return fail('Invalid email or password');
+
+    // An officer needs an active hub
+    if (user.role === 'officer') {
+      const hub = user.hub ? await Hub.findOne({ _id: user.hub, active: true }).select('_id') : null;
+      if (!hub) return fail('Your hub is not active. Please contact the admin.');
+    }
 
     req.session.userId = user._id.toString();
     req.session.userName = user.name;
     req.session.email = user.email;
     req.session.role = user.role;
+    req.session.hubId = user.role === 'officer' ? String(user.hub) : null;
     req.session.save(() => res.redirect('/admin/dashboard'));
   } catch (err) {
     console.error(err);
@@ -481,10 +489,10 @@ router.post('/reset-password/resend', resetResendLimiter, redirectIfLoggedIn, as
 
 // Logout
 router.get('/logout', (req, res) => {
-  const wasAdmin = req.session.role === 'admin';
+  const wasStaff = req.session.role === 'admin' || req.session.role === 'officer';
   req.session.destroy(() => {
     res.clearCookie('connect.sid');
-    res.redirect(wasAdmin ? '/admin/login' : '/login');
+    res.redirect(wasStaff ? '/admin/login' : '/login');
   });
 });
 

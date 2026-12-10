@@ -1,4 +1,5 @@
 const CATEGORY_COLORS = {
+  'School Supplies': { dark: '#F9A8D4', light: '#BE185D' },
   'Apparel':              { dark: '#C4B5FD', light: '#6D28D9' },
   'Electronics':          { dark: '#93C5FD', light: '#1D4ED8' },
   'Board and Card Games': { dark: '#6EE7B7', light: '#047857' },

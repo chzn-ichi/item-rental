@@ -8,10 +8,9 @@
     <a href="/borrow" class="btn btn-light"><i class="ti ti-package" aria-hidden="true"></i>Borrow an item</a>
 </section>
 
-<% if (penalty.count > 0) { %>
+<% if (owedList.length > 0) { %>
     <div class="alert alert-error" role="alert">
-        <i class="ti ti-coin" aria-hidden="true"></i>
-        <span>You have an unpaid penalty of <strong><%= helpers.formatMoney(penalty.total) %></strong>. <% if (rules.blockOnPenalty) { %>You can't borrow new items until it's settled with the rental officer.<% } else { %>Please settle it with the rental officer.<% } %> <a href="/penalties">View details</a></span>
+        <span>You have unpaid penalties: <% owedList.forEach((o, i) => { %><strong class="notranslate" translate="no"><%= o.name %></strong> <%= helpers.formatMoney(o.total) %><%= i < owedList.length - 1 ? ', ' : '' %><% }) %>. <% if (rules.blockOnPenalty) { %>You can't borrow from those hubs until they are settled, but the other hubs stay open.<% } else { %>Please settle them with the hub officers.<% } %> <a href="/penalties">View details</a></span>
     </div>
 <% } %>
 

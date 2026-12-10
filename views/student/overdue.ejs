@@ -18,7 +18,7 @@
         <table class="data-table">
             <thead>
                 <tr>
-                    <th>Item code</th><th>Item name</th><th>Category</th>
+                    <th>Item code</th><th>Item name</th><th>Category</th><th>Hub</th>
                     <th>Borrow date</th><th>Due date</th><th>Days overdue</th><% if (rules.lateFeePerDay > 0) { %><th>Late fee so far</th><% } %><th>Status</th>
                 </tr>
             </thead>
@@ -28,6 +28,7 @@
                         <td><span translate="no"><%= r.itemCode %></span></td>
                         <td><span translate="no"><%= r.itemName %></span></td>
                         <td><%- helpers.categoryBadge(r.category) %></td>
+                        <td><% if (r.hub) { %><span class="badge badge-hub notranslate" translate="no"><%= r.hub.code %></span><% } else { %>—<% } %></td>
                         <td><%= helpers.formatDate(r.borrowDate) %></td>
                         <td><%= helpers.formatDate(r.dueDate) %></td>
                         <td><span class="text-danger"><%= helpers.daysOverdue(r.dueDate) %> days</span></td>
