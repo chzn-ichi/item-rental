@@ -59,7 +59,7 @@
                 <div class="switch-row" style="margin-top: 16px;">
                     <div>
                         <strong>Unpaid penalties block borrowing</strong>
-                        <p class="form-hint" style="margin-top: 4px;">When on, a student with an unpaid penalty can't request new items until it's paid or waived.</p>
+                        <p class="form-hint" style="margin-top: 4px;">When on, an unpaid penalty blocks the student from borrowing at the hub that issued it, until it's paid or waived. Other hubs stay open.</p>
                     </div>
                     <input type="checkbox" name="block_on_penalty" <%= loanRules.blockOnPenalty ? 'checked' : '' %> aria-label="Unpaid penalties block borrowing">
                 </div>
@@ -75,7 +75,13 @@
                 <div class="switch-row">
                     <div>
                         <strong>Email me about student requests</strong>
-                        <p class="form-hint" style="margin-top: 4px;">You'll get an email at your account address when a student requests an item or asks to return one.</p>
+                        <p class="form-hint" style="margin-top: 4px;">
+                            <% if (isAdminPage) { %>
+                                You'll get an email at your account address when a student requests an item or asks to return one, from any hub.
+                            <% } else { %>
+                                You'll get an email at your account address when a student requests an item or asks to return one at your hub.
+                            <% } %>
+                        </p>
                     </div>
                     <input type="checkbox" name="admin_alerts" <%= adminAlerts ? 'checked' : '' %> aria-label="Admin alerts">
                 </div>

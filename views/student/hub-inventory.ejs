@@ -28,7 +28,7 @@
             <li>Up to <%= maxRentals %> rentals at a time</li>
             <li>Usual loan: <%= rules.defaultLoanDays %> days, set by the officer when approving</li>
             <% if (rules.lateFeePerDay > 0) { %><li>Late fee: <%= helpers.formatMoney(rules.lateFeePerDay) %> per day<%= rules.lateGraceDays > 0 ? ' after ' + rules.lateGraceDays + ' grace day' + (rules.lateGraceDays === 1 ? '' : 's') : '' %></li><% } %>
-            <% if (rules.blockOnPenalty) { %><li>An unpaid penalty pauses borrowing</li><% } %>
+            <% if (rules.blockOnPenalty) { %><li>An unpaid penalty pauses borrowing at this hub only</li><% } %>
         </ul>
     </div>
 </section>
