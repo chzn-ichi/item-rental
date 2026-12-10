@@ -4,14 +4,21 @@ function isLoggedIn(req, res, next) {
   res.redirect('/login');
 }
 
-// Must be an admin; visitors go to the admin login, students to their own dashboard
-function isAdmin(req, res, next) {
+// Staff = admins and hub officers
+function isStaff(req, res, next) {
   if (!req.session.userId) return res.redirect('/admin/login');
-  if (req.session.role === 'admin') return next();
+  if (req.session.role === 'admin' || req.session.role === 'officer') return next();
   res.redirect('/dashboard');
 }
 
-// Must be a student; admins get sent to the admin dashboard
+// Admins only; officers go back to their own dashboard
+function isAdmin(req, res, next) {
+  if (!req.session.userId) return res.redirect('/admin/login');
+  if (req.session.role === 'admin') return next();
+  res.redirect(req.session.role === 'officer' ? '/admin/dashboard' : '/dashboard');
+}
+
+// Must be a student; staff get sent to the admin dashboard
 function isStudent(req, res, next) {
   if (!req.session.userId) return res.redirect('/login');
   if (req.session.role === 'student') return next();
@@ -31,4 +38,4 @@ function exposeUser(req, res, next) {
   next();
 }
 
-module.exports = { isLoggedIn, isAdmin, isStudent, exposeUser };
+module.exports = { isLoggedIn, isStaff, isAdmin, isStudent, exposeUser };

@@ -695,3 +695,9 @@ body { top: 0 !important; }
 @media (max-width: 520px) {
   .hubhead { grid-template-columns: 1fr; }
 }
+
+
+
+/* ---------- Hub switch / hub banner on admin pages ---------- */
+.hub-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; font-size: 13px; color: var(--muted); }
+.hub-switch strong { color: var(--text); font-weight: 600; }

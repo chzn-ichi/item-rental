@@ -80,7 +80,7 @@
 </div>
 
 <div class="toolbar">
-    <div class="category-filter">
+    <div class="category-filter" <%- locals.officerView ? 'hidden' : '' %>>
         <a href="<%= link(category, 'all') %>" class="filter-btn <%= hub === 'all' ? 'active' : '' %>">All hubs</a>
         <% hubs.forEach(h => { %>
             <a href="<%= link(category, h.code) %>" class="filter-btn <%= hub === h.code ? 'active' : '' %>"><span class="notranslate" translate="no"><%= h.code %></span></a>
@@ -99,7 +99,7 @@
     </form>
 </div>
 
-<% if (items.length > 0 && activeHubs.length > 0) { %>
+<% if (items.length > 0 && activeHubs.length > 0 && !locals.officerView) { %>
     <form method="POST" action="/admin/items/move-hub" class="inline-form" style="margin-bottom: 20px;"
           data-confirm="Every item shown below (except those out on rental) will move to the hub you chose."
           data-confirm-title="Move items to a hub" data-confirm-label="Move items"

@@ -74,4 +74,55 @@
     <% } %>
 </div>
 
+
+<div class="table-container">
+    <h3>Officers <span class="count">(<%= officers.length %>)</span></h3>
+
+    <% const activeHubs = hubs.filter((h) => h.active); %>
+    <% if (activeHubs.length > 0) { %>
+        <form method="POST" action="/admin/officers/add" class="card-body"
+              data-confirm="The officer is emailed how to set a password and sign in."
+              data-confirm-title="Add officer" data-confirm-label="Add officer"
+              data-confirm-fields="name:Name|email:Email|hub:Hub">
+            <div class="form-row">
+                <div><label>Name</label><input type="text" name="name" required maxlength="60" placeholder="Officer name" class="field"></div>
+                <div><label>Email</label><input type="email" name="email" required maxlength="120" placeholder="officer@email.com" class="field"></div>
+                <div>
+                    <label>Hub</label>
+                    <select name="hub" required class="field">
+                        <% activeHubs.forEach(h => { %><option value="<%= h._id %>"><%= h.code %> - <%= h.name %></option><% }) %>
+                    </select>
+                </div>
+                <div><button type="submit" class="btn btn-primary btn-block">Add officer</button></div>
+            </div>
+            <p class="form-hint">An officer manages one hub: its items, requests, returns and penalties. They sign in on the staff login and choose Forgot password to set their own password. Use an email address that can receive mail.</p>
+        </form>
+    <% } %>
+
+    <% if (officers.length > 0) { %>
+        <table>
+            <thead><tr><th>Name</th><th>Email</th><th>Hub</th><th>Action</th></tr></thead>
+            <tbody>
+                <% officers.forEach(o => { %>
+                    <tr>
+                        <td><span class="notranslate" translate="no"><%= o.name %></span></td>
+                        <td><span class="notranslate" translate="no"><%= o.email %></span></td>
+                        <td><% if (o.hub) { %><span class="badge badge-hub notranslate" translate="no"><%= o.hub.code %></span><% } else { %>—<% } %></td>
+                        <td>
+                            <form method="POST" action="/admin/officers/<%= o._id %>/remove"
+                                  data-confirm="<%= o.name %> will no longer be able to sign in. Rentals they handled stay in the records."
+                                  data-confirm-title="Remove officer" data-confirm-label="Remove" data-confirm-type="danger">
+                                <button type="submit" class="btn btn-sm btn-danger-outline">Remove</button>
+                            </form>
+                        </td>
+                    </tr>
+                <% }) %>
+            </tbody>
+        </table>
+    <% } else { %>
+        <div class="empty-state"><p>No officers yet.</p></div>
+    <% } %>
+</div>
+
+
 <%- include('../partials/admin-bottom') %>

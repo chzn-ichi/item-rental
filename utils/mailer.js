@@ -509,6 +509,23 @@ function sendAdminAlertEmail({ to, name, heading, message, details = [], path = 
 }
 
 
+function sendOfficerInviteEmail({ to, name, hubName }) {
+    const { text, html } = buildEmail({
+        name,
+        heading: `You are now an officer of ${hubName}`,
+        badge: 'Staff account',
+        tone: 'info',
+        preheader: `Set your password and sign in to manage ${hubName}.`,
+        paragraphs: [
+            `An admin added you as an officer of ${hubName} on ${appName()}. You can approve requests, process returns, and manage the items of your hub.`,
+            'To sign in, open the staff login and choose Forgot password. A 6-digit code will be sent to this email so you can set your own password.'
+        ],
+        button: linkButton('Open staff login', '/admin/login')
+    });
+    return trySend({ to, subject: `You are now an officer of ${hubName}`, text, html });
+}
+
+
 module.exports = {
     sendMail,
     sendPasswordResetEmail,
@@ -523,5 +540,6 @@ module.exports = {
     sendOverdueEmail,
     sendVerificationCodeEmail,
     sendDeadlineExtendedEmail,
+    sendOfficerInviteEmail,
     sendAdminAlertEmail
 };

@@ -1,24 +1,27 @@
 <%
+  const isStaffUser = currentUser && currentUser.role !== 'student';
   const isAdminUser = currentUser && currentUser.role === 'admin';
-  const home = isAdminUser ? '/admin/dashboard' : '/dashboard';
+  const home = isStaffUser ? '/admin/dashboard' : '/dashboard';
+  const adminLinks = [
+    ['dashboard', '/admin/dashboard', 'nav.dashboard', 'ti-layout-dashboard'],
+    ['items', '/admin/items', 'nav.items', 'ti-box'],
+    ['hubs', '/admin/hubs', 'nav.hubs', 'ti-building-store'],
+    ['rentals', '/admin/rentals', 'nav.rentals', 'ti-clipboard-list'],
+    ['returns', '/admin/returns', 'nav.returns', 'ti-arrow-back-up'],
+    ['penalties', '/admin/penalties', 'nav.penalties', 'ti-coin'],
+    ['history', '/admin/history', 'nav.history', 'ti-history'],
+  ];
+  const studentLinks = [
+    ['dashboard', '/dashboard', 'nav.dashboard', 'ti-layout-dashboard'],
+    ['hubs', '/hubs', 'nav.hubs', 'ti-building-store'],
+    ['borrow', '/borrow', 'nav.borrow', 'ti-package'],
+    ['myrentals', '/my-rentals', 'nav.myRentals', 'ti-list-details'],
+    ['overdue', '/overdue', 'nav.overdue', 'ti-alert-triangle'],
+    ['penalties', '/penalties', 'nav.penalties', 'ti-coin'],
+  ];
   const links = isAdminUser
-    ? [
-        ['dashboard', '/admin/dashboard', 'nav.dashboard', 'ti-layout-dashboard'],
-        ['items', '/admin/items', 'nav.items', 'ti-box'],
-        ['hubs', '/admin/hubs', 'nav.hubs', 'ti-building-store'],
-        ['rentals', '/admin/rentals', 'nav.rentals', 'ti-clipboard-list'],
-        ['returns', '/admin/returns', 'nav.returns', 'ti-arrow-back-up'],
-        ['penalties', '/admin/penalties', 'nav.penalties', 'ti-coin'],
-        ['history', '/admin/history', 'nav.history', 'ti-history'],
-      ]
-    : [
-        ['dashboard', '/dashboard', 'nav.dashboard', 'ti-layout-dashboard'],
-        ['hubs', '/hubs', 'nav.hubs', 'ti-building-store'],
-        ['borrow', '/borrow', 'nav.borrow', 'ti-package'],
-        ['myrentals', '/my-rentals', 'nav.myRentals', 'ti-list-details'],
-        ['overdue', '/overdue', 'nav.overdue', 'ti-alert-triangle'],
-        ['penalties', '/penalties', 'nav.penalties', 'ti-coin'],
-      ];
+    ? adminLinks
+    : (isStaffUser ? adminLinks.filter((l) => l[0] !== 'hubs') : studentLinks);
   const flashMsg = locals.flash || {};
 %>
 <!DOCTYPE html>
@@ -52,7 +55,7 @@
     </nav>
 
     <div class="rail-foot">
-        <% if (!isAdminUser) { %>
+        <% if (!isStaffUser) { %>
             <a href="/profile" class="rail-link <%= activePage === 'profile' ? 'active' : '' %>" title="<%= t('nav.profile') %>" aria-label="<%= t('nav.profile') %>">
                 <i class="ti ti-user-circle" aria-hidden="true"></i><span class="notranslate" translate="no"><%= currentUser.name %></span>
             </a>

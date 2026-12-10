@@ -1,7 +1,11 @@
 const express = require('express');
 const mongoose = require('mongoose');
+const crypto = require('crypto');
+const bcrypt = require('bcrypt');
 const Hub = require('../models/Hub');
 const Item = require('../models/Item');
+const User = require('../models/User');
+const { sendOfficerInviteEmail } = require('../utils/mailer');
 
 const router = express.Router();
 const BACK = '/admin/hubs';
@@ -20,13 +24,14 @@ const safe = (fn) => (req, res, next) =>
 const clean = (value, max) => String(value || '').trim().slice(0, max);
 
 router.get('/hubs', safe(async (req, res) => {
-  const [hubs, counts, names] = await Promise.all([
+  const [hubs, counts, names, officers] = await Promise.all([
     Hub.find().sort({ active: -1, name: 1 }),
     Item.aggregate([{ $group: { _id: { hub: '$hub', status: '$status' }, n: { $sum: 1 } } }]),
     Item.aggregate([
       { $group: { _id: { hub: '$hub', name: '$itemName' }, n: { $sum: 1 } } },
       { $sort: { n: -1, '_id.name': 1 } },
     ]),
+    User.find({ role: 'officer' }).sort({ name: 1 }).populate('hub', 'code name'),
   ]);
 
   const stats = {};
@@ -44,7 +49,7 @@ router.get('/hubs', safe(async (req, res) => {
     (lends[key] = lends[key] || []).push(r._id.name);
   });
 
-  res.render('admin/hubs', { hubs, stats, lends, noHub: stats.none || { total: 0, available: 0 } });
+  res.render('admin/hubs', { hubs, stats, lends, officers, noHub: stats.none || { total: 0, available: 0 } });
 }));
 
 router.post('/hubs/add', safe(async (req, res) => {
@@ -91,6 +96,33 @@ router.post('/hubs/:id/toggle', safe(async (req, res) => {
   hub.active = !hub.active;
   await hub.save();
   go(req, res, 'success', `${hub.name} is now ${hub.active ? 'active' : 'inactive'}.`);
+}));
+
+// ---------- Officers ----------
+router.post('/officers/add', safe(async (req, res) => {
+  const name = clean(req.body.name, 60);
+  const email = clean(req.body.email, 120).toLowerCase();
+
+  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return go(req, res, 'error', "Enter the officer's name and a valid email address.");
+  }
+  const hub = mongoose.isValidObjectId(req.body.hub) ? await Hub.findOne({ _id: req.body.hub, active: true }) : null;
+  if (!hub) return go(req, res, 'error', 'Choose an active hub.');
+  if (await User.findOne({ email })) return go(req, res, 'error', 'An account with that email already exists.');
+
+  // No usable password yet: the officer sets their own with Forgot password
+  const passwordHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
+  await User.create({ name, email, passwordHash, role: 'officer', hub: hub._id, pendingVerification: false });
+
+  sendOfficerInviteEmail({ to: email, name, hubName: hub.name });
+  go(req, res, 'success', `${name} added as an officer of ${hub.code}. They were emailed how to set a password.`);
+}));
+
+router.post('/officers/:id/remove', safe(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return go(req, res, 'error', 'Invalid officer.');
+  const officer = await User.findOneAndDelete({ _id: req.params.id, role: 'officer' });
+  if (!officer) return go(req, res, 'error', 'Officer not found.');
+  go(req, res, 'success', `${officer.name} was removed.`);
 }));
 
 module.exports = router;

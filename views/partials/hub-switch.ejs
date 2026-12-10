@@ -1,0 +1,17 @@
+<% if (locals.currentUser && currentUser.role === 'officer' && locals.scopeHub) { %>
+    <div class="hub-switch">
+        <span class="badge badge-hub notranslate" translate="no"><%= scopeHub.code %></span>
+        <span>You are managing <strong class="notranslate" translate="no"><%= scopeHub.name %></strong></span>
+    </div>
+<% } else if (locals.currentUser && currentUser.role === 'admin' && locals.allHubs && !['items', 'hubs'].includes(locals.activePage)) { %>
+    <form method="POST" action="/admin/view-hub" class="hub-switch">
+        <input type="hidden" name="back" value="<%= locals.currentPath || '/admin/dashboard' %>">
+        <label for="view-hub" class="date-label">Viewing</label>
+        <select id="view-hub" name="hub" class="filter-select <%= locals.scopeHub ? 'on' : '' %>" onchange="this.form.submit()">
+            <option value="all">All hubs</option>
+            <% allHubs.forEach(h => { %>
+                <option value="<%= h.code %>" <%= locals.scopeHub && String(scopeHub._id) === String(h._id) ? 'selected' : '' %>><%= h.name %><%= h.active ? '' : ' (inactive)' %></option>
+            <% }) %>
+        </select>
+    </form>
+<% } %>
