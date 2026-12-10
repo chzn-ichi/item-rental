@@ -155,10 +155,10 @@ When `ENABLE_TEST_AS=true` and `NODE_ENV` is not `production`, a **Test as** but
 
 ## Team
 
--Abragan, Tristan Lloyd B.
--Awiten, Chosen Grace S.
--Casocot, James David A.
--Gequinto, Mc Khenneth Jhames T.
+-Abragan, Tristan Lloyd B.\
+-Awiten, Chosen Grace S.\
+-Casocot, James David A.\
+-Gequinto, Mc Khenneth Jhames T.\
 -Santiago, Fortunato Martin H.
 
 ## Note
